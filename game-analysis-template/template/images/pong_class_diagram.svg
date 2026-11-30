@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1380 1060" width="1380" height="1060" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', Arial, sans-serif">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-size: 22px; font-weight: bold; fill: #0f172a; }
+      .subtitle { font-size: 13px; fill: #475569; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.6; rx: 6; ry: 6; }
+      .header-iface { fill: #e0f2fe; }
+      .header-abs { fill: #fef3c7; }
+      .header-class { fill: #f1f5f9; }
+      .header-manager { fill: #ede9fe; }
+      .stereotype { font-size: 11px; fill: #475569; text-anchor: middle; }
+      .cname { font-size: 14px; font-weight: bold; fill: #0f172a; text-anchor: middle; }
+      .cname-italic { font-size: 14px; font-weight: bold; font-style: italic; fill: #0f172a; text-anchor: middle; }
+      .divider { stroke: #94a3b8; stroke-width: 1.2; }
+      .member { font-size: 12px; fill: #1e293b; font-family: 'Consolas', 'D2Coding', monospace; }
+      .member-italic { font-size: 12px; font-style: italic; fill: #1e293b; font-family: 'Consolas', 'D2Coding', monospace; }
+      .rel-inherit { stroke: #0284c7; stroke-width: 1.8; fill: none; }
+      .rel-realize { stroke: #059669; stroke-width: 1.8; stroke-dasharray: 6,4; fill: none; }
+      .rel-comp { stroke: #334155; stroke-width: 1.8; fill: none; }
+      .rel-assoc { stroke: #475569; stroke-width: 1.6; fill: none; }
+      .rel-dep { stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5,4; fill: none; }
+      .rel-label { font-size: 11px; fill: #334155; font-weight: bold; }
+      .legend-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 6; ry: 6; }
+      .legend-text { font-size: 12px; fill: #334155; }
+    </style>
+
+    <!-- Hollow Triangle for Inheritance / Realization -->
+    <marker id="hollow-triangle-blue" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1,1 L 13,7 L 1,13 z" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+    </marker>
+    <marker id="hollow-triangle-green" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1,1 L 13,7 L 1,13 z" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+    </marker>
+
+    <!-- Open Arrow for Association / Dependency -->
+    <marker id="open-arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2,2 L 11,6 L 2,10" fill="none" stroke="#475569" stroke-width="1.8"/>
+    </marker>
+    <marker id="dep-arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M 2,2 L 11,6 L 2,10" fill="none" stroke="#64748b" stroke-width="1.6"/>
+    </marker>
+
+    <!-- Filled Diamond for Composition -->
+    <marker id="comp-diamond" viewBox="0 0 16 12" refX="1" refY="6" markerWidth="13" markerHeight="10" orient="auto">
+      <path d="M 1,6 L 8,1 L 15,6 L 8,11 z" fill="#334155" stroke="#334155" stroke-width="1.2"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1380" height="1060" class="bg"/>
+
+  <!-- Title -->
+  <text x="40" y="42" class="title">C# Pong 게임 UML 클래스 다이어그램 (상속 및 인터페이스 기반 설계)</text>
+  <text x="40" y="65" class="subtitle">공통 게임 객체 추상화(GameObject), 렌더링/충돌/제어 인터페이스(IRenderable, ICollidable, IPaddleController)를 적용한 확장 구조</text>
+
+  <!-- Legend -->
+  <rect x="40" y="82" width="1300" height="44" class="legend-box"/>
+  <line x1="65" y1="104" x2="115" y2="104" class="rel-inherit" marker-end="url(#hollow-triangle-blue)"/>
+  <text x="123" y="108" class="legend-text">상속 (Generalization)</text>
+
+  <line x1="275" y1="104" x2="325" y2="104" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+  <text x="333" y="108" class="legend-text">인터페이스 구현 (Realization)</text>
+
+  <line x1="535" y1="104" x2="585" y2="104" class="rel-comp" marker-start="url(#comp-diamond)" marker-end="url(#open-arrow)"/>
+  <text x="593" y="108" class="legend-text">합성/포함 (Composition)</text>
+
+  <line x1="765" y1="104" x2="815" y2="104" class="rel-assoc" marker-end="url(#open-arrow)"/>
+  <text x="823" y="108" class="legend-text">연관/참조 (Association)</text>
+
+  <line x1="990" y1="104" x2="1040" y2="104" class="rel-dep" marker-end="url(#dep-arrow)"/>
+  <text x="1048" y="108" class="legend-text">의존 (Dependency)</text>
+
+  <!-- ==================== TOP LAYER: INTERFACES & ABSTRACT CLASS ==================== -->
+
+  <!-- 1. Interface: IRenderable -->
+  <g transform="translate(50, 155)">
+    <rect width="230" height="105" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 224,1 Q 229,1 229,6 L 229,44 L 1,44 Z" class="header-iface"/>
+    <text x="115" y="19" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="115" y="37" class="cname">IRenderable</text>
+    <line x1="0" y1="44" x2="230" y2="44" class="divider"/>
+    <text x="12" y="67" class="member">+ Draw() : void</text>
+    <text x="12" y="88" class="member">+ Erase() : void</text>
+  </g>
+
+  <!-- 2. Abstract Class: GameObject -->
+  <g transform="translate(335, 150)">
+    <rect width="290" height="155" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 284,1 Q 289,1 289,6 L 289,44 L 1,44 Z" class="header-abs"/>
+    <text x="145" y="19" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="145" y="37" class="cname-italic">GameObject</text>
+    <line x1="0" y1="44" x2="290" y2="44" class="divider"/>
+    <text x="12" y="65" class="member">+ X : double { get; protected set; }</text>
+    <text x="12" y="84" class="member">+ Y : double { get; protected set; }</text>
+    <text x="12" y="103" class="member">+ Color : ConsoleColor { get; }</text>
+    <line x1="0" y1="113" x2="290" y2="113" class="divider"/>
+    <text x="12" y="131" class="member-italic">+ Draw() : void</text>
+    <text x="12" y="148" class="member-italic">+ Erase() : void</text>
+  </g>
+
+  <!-- 3. Interface: ICollidable -->
+  <g transform="translate(680, 155)">
+    <rect width="265" height="105" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 259,1 Q 264,1 264,6 L 264,44 L 1,44 Z" class="header-iface"/>
+    <text x="132" y="19" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="132" y="37" class="cname">ICollidable</text>
+    <line x1="0" y1="44" x2="265" y2="44" class="divider"/>
+    <text x="12" y="67" class="member">+ GetBounds() : RectBounds</text>
+    <text x="12" y="88" class="member">+ OnCollision(other: ICollidable) : void</text>
+  </g>
+
+  <!-- 4. Interface: IPaddleController -->
+  <g transform="translate(1035, 155)">
+    <rect width="285" height="105" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 279,1 Q 284,1 284,6 L 284,44 L 1,44 Z" class="header-iface"/>
+    <text x="142" y="19" class="stereotype">&lt;&lt;interface&gt;&gt;</text>
+    <text x="142" y="37" class="cname">IPaddleController</text>
+    <line x1="0" y1="44" x2="285" y2="44" class="divider"/>
+    <text x="12" y="67" class="member">+ Update(paddle: Paddle, ball: Ball) : void</text>
+    <text x="12" y="88" class="member">+ HandleKey(key: ConsoleKey) : void</text>
+  </g>
+
+  <!-- ==================== MIDDLE LAYER: CONCRETE ENTITIES & CONTROLLERS ==================== -->
+
+  <!-- 5. Class: Paddle -->
+  <g transform="translate(190, 390)">
+    <rect width="275" height="195" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 269,1 Q 274,1 274,6 L 274,36 L 1,36 Z" class="header-class"/>
+    <text x="137" y="24" class="cname">Paddle</text>
+    <line x1="0" y1="36" x2="275" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">+ Height : int { get; }</text>
+    <text x="12" y="76" class="member">+ CenterY : double { get; }</text>
+    <line x1="0" y1="86" x2="275" y2="86" class="divider"/>
+    <text x="12" y="106" class="member">+ MoveUp() : void</text>
+    <text x="12" y="125" class="member">+ MoveDown() : void</text>
+    <text x="12" y="144" class="member">+ GetBounds() : RectBounds</text>
+    <text x="12" y="163" class="member">+ OnCollision(other: ICollidable) : void</text>
+    <text x="12" y="182" class="member">+ Draw() : void / + Erase() : void</text>
+  </g>
+
+  <!-- 6. Class: Ball -->
+  <g transform="translate(515, 390)">
+    <rect width="280" height="210" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 274,1 Q 279,1 279,6 L 279,36 L 1,36 Z" class="header-class"/>
+    <text x="140" y="24" class="cname">Ball</text>
+    <line x1="0" y1="36" x2="280" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">+ Vx : double { get; set; }</text>
+    <text x="12" y="76" class="member">+ Vy : double { get; set; }</text>
+    <text x="12" y="95" class="member">+ RoundedX / RoundedY : int</text>
+    <line x1="0" y1="105" x2="280" y2="105" class="divider"/>
+    <text x="12" y="125" class="member">+ Move() : void</text>
+    <text x="12" y="144" class="member">+ Reset(direction: int) : void</text>
+    <text x="12" y="163" class="member">+ GetBounds() : RectBounds</text>
+    <text x="12" y="182" class="member">+ OnCollision(other: ICollidable) : void</text>
+    <text x="12" y="201" class="member">+ Draw() : void / + Erase() : void</text>
+  </g>
+
+  <!-- 7. Class: PlayerController -->
+  <g transform="translate(880, 390)">
+    <rect width="225" height="135" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 219,1 Q 224,1 224,6 L 224,36 L 1,36 Z" class="header-class"/>
+    <text x="112" y="24" class="cname">PlayerController</text>
+    <line x1="0" y1="36" x2="225" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">- _pendingDirection : int</text>
+    <line x1="0" y1="68" x2="225" y2="68" class="divider"/>
+    <text x="12" y="89" class="member">+ HandleKey(key: ConsoleKey) : void</text>
+    <text x="12" y="110" class="member">+ Update(paddle: Paddle, ball: Ball)</text>
+  </g>
+
+  <!-- 8. Class: ComputerAI -->
+  <g transform="translate(1130, 390)">
+    <rect width="220" height="150" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 214,1 Q 219,1 219,6 L 219,36 L 1,36 Z" class="header-class"/>
+    <text x="110" y="24" class="cname">ComputerAI</text>
+    <line x1="0" y1="36" x2="220" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">- _deadzone : double</text>
+    <text x="12" y="76" class="member">- _moveInterval : int</text>
+    <text x="12" y="95" class="member">- _frameCounter : int</text>
+    <line x1="0" y1="105" x2="220" y2="105" class="divider"/>
+    <text x="12" y="125" class="member">+ Update(paddle: Paddle, ball: Ball)</text>
+    <text x="12" y="143" class="member">+ HandleKey(key: ConsoleKey) : void</text>
+  </g>
+
+  <!-- ==================== BOTTOM LAYER: MANAGERS, RENDERER, ENTRY ==================== -->
+
+  <!-- 9. Class: ConsoleRenderer -->
+  <g transform="translate(50, 720)">
+    <rect width="275" height="145" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 269,1 Q 274,1 274,6 L 274,36 L 1,36 Z" class="header-manager"/>
+    <text x="137" y="24" class="cname">ConsoleRenderer</text>
+    <line x1="0" y1="36" x2="275" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">+ DrawBorder() : void</text>
+    <text x="12" y="78" class="member">+ DrawCenterLine() : void</text>
+    <text x="12" y="99" class="member">+ DrawHUD(pScore, aiScore, paused)</text>
+    <text x="12" y="120" class="member">+ RenderAll(items: IRenderable[])</text>
+  </g>
+
+  <!-- 10. Class: PongGame -->
+  <g transform="translate(425, 700)">
+    <rect width="340" height="235" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 334,1 Q 339,1 339,6 L 339,36 L 1,36 Z" class="header-manager"/>
+    <text x="170" y="24" class="cname">PongGame</text>
+    <line x1="0" y1="36" x2="340" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">- _playerPaddle : Paddle</text>
+    <text x="12" y="76" class="member">- _aiPaddle : Paddle</text>
+    <text x="12" y="95" class="member">- _ball : Ball</text>
+    <text x="12" y="114" class="member">- _playerCtrl : IPaddleController</text>
+    <text x="12" y="133" class="member">- _aiCtrl : IPaddleController</text>
+    <text x="12" y="152" class="member">- _collisionMgr : CollisionManager</text>
+    <text x="12" y="171" class="member">- _renderer : ConsoleRenderer</text>
+    <line x1="0" y1="181" x2="340" y2="181" class="divider"/>
+    <text x="12" y="201" class="member">+ Run() : void</text>
+    <text x="12" y="220" class="member">- Update() : void / - Render() : void</text>
+  </g>
+
+  <!-- 11. Class: CollisionManager -->
+  <g transform="translate(860, 720)">
+    <rect width="315" height="145" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 309,1 Q 314,1 314,6 L 314,36 L 1,36 Z" class="header-manager"/>
+    <text x="157" y="24" class="cname">CollisionManager</text>
+    <line x1="0" y1="36" x2="315" y2="36" class="divider"/>
+    <text x="12" y="57" class="member">+ CheckCollisions(ball, p1, p2) : GoalResult</text>
+    <text x="12" y="78" class="member">- CheckWallCollision(ball: Ball) : void</text>
+    <text x="12" y="99" class="member">- CheckPaddleCollision(ball, paddle) : bool</text>
+    <text x="12" y="120" class="member">- ApplyBounceAngle(ball, paddle) : void</text>
+  </g>
+
+  <!-- 12. Static Class: GameConfig -->
+  <g transform="translate(50, 910)">
+    <rect width="275" height="115" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 269,1 Q 274,1 274,6 L 274,40 L 1,40 Z" class="header-class"/>
+    <text x="137" y="17" class="stereotype">&lt;&lt;static&gt;&gt;</text>
+    <text x="137" y="34" class="cname">GameConfig</text>
+    <line x1="0" y1="40" x2="275" y2="40" class="divider"/>
+    <text x="12" y="61" class="member">+ Width : int = 60 / Height : int = 22</text>
+    <text x="12" y="80" class="member">+ PaddleHeight : int = 4</text>
+    <text x="12" y="99" class="member">+ PlayerX : int = 2 / AiX : int = 57</text>
+  </g>
+
+  <!-- 13. Class: Program -->
+  <g transform="translate(860, 910)">
+    <rect width="230" height="85" class="box"/>
+    <path d="M 1,6 Q 1,1 6,1 L 224,1 Q 229,1 229,6 L 229,36 L 1,36 Z" class="header-class"/>
+    <text x="115" y="24" class="cname">Program</text>
+    <line x1="0" y1="36" x2="230" y2="36" class="divider"/>
+    <text x="12" y="63" class="member">+ Main(args: string[]) : void</text>
+  </g>
+
+  <!-- ==================== RELATIONSHIPS (LINES & ARROWS) ==================== -->
+
+  <!-- GameObject realizes IRenderable -->
+  <line x1="335" y1="210" x2="282" y2="210" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+
+  <!-- Paddle inherits GameObject -->
+  <path d="M 325,390 L 325,345 L 440,345 L 440,307" class="rel-inherit" marker-end="url(#hollow-triangle-blue)"/>
+
+  <!-- Ball inherits GameObject -->
+  <path d="M 615,390 L 615,345 L 520,345 L 520,307" class="rel-inherit" marker-end="url(#hollow-triangle-blue)"/>
+
+  <!-- Paddle realizes ICollidable -->
+  <path d="M 410,390 L 410,362 L 770,362 L 770,262" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+
+  <!-- Ball realizes ICollidable -->
+  <path d="M 720,390 L 720,330 L 835,330 L 835,262" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+
+  <!-- PlayerController realizes IPaddleController -->
+  <path d="M 992,390 L 992,330 L 1135,330 L 1135,262" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+
+  <!-- ComputerAI realizes IPaddleController -->
+  <path d="M 1240,390 L 1240,262" class="rel-realize" marker-end="url(#hollow-triangle-green)"/>
+
+  <!-- PongGame -> Paddle (Composition) -->
+  <path d="M 465,700 L 465,645 L 325,645 L 325,587" class="rel-comp" marker-start="url(#comp-diamond)" marker-end="url(#open-arrow)"/>
+  <text x="335" y="638" class="rel-label">2 (player, ai)</text>
+
+  <!-- PongGame -> Ball (Composition) -->
+  <path d="M 595,700 L 595,602" class="rel-comp" marker-start="url(#comp-diamond)" marker-end="url(#open-arrow)"/>
+  <text x="603" y="655" class="rel-label">1</text>
+
+  <!-- PongGame -> IPaddleController (Association / Strategy) -->
+  <path d="M 765,725 L 825,725 L 825,310 L 1065,310 L 1065,262" class="rel-assoc" marker-end="url(#open-arrow)"/>
+  <text x="833" y="303" class="rel-label">제어 전략 주입 (2)</text>
+
+  <!-- PongGame -> ConsoleRenderer (Composition) -->
+  <path d="M 425,792 L 327,792" class="rel-comp" marker-start="url(#comp-diamond)" marker-end="url(#open-arrow)"/>
+
+  <!-- PongGame -> CollisionManager (Composition) -->
+  <path d="M 765,792 L 858,792" class="rel-comp" marker-start="url(#comp-diamond)" marker-end="url(#open-arrow)"/>
+
+  <!-- CollisionManager -> ICollidable / Ball, Paddle (Dependency) -->
+  <path d="M 860,745 L 810,745 L 810,505 L 797,505" class="rel-dep" marker-end="url(#dep-arrow)"/>
+  <text x="816" y="675" class="rel-label">«use»</text>
+
+  <!-- ConsoleRenderer -> IRenderable (Dependency) -->
+  <path d="M 140,720 L 140,262" class="rel-dep" marker-end="url(#dep-arrow)"/>
+  <text x="148" y="510" class="rel-label">«render»</text>
+
+  <!-- Program -> PongGame (Dependency / Creates) -->
+  <path d="M 860,952 L 810,952 L 810,885 L 767,885" class="rel-dep" marker-end="url(#dep-arrow)"/>
+  <text x="772" y="945" class="rel-label">«create»</text>
+
+  <!-- PongGame -> GameConfig (Dependency) -->
+  <path d="M 425,885 L 365,885 L 365,965 L 327,965" class="rel-dep" marker-end="url(#dep-arrow)"/>
+  <text x="332" y="905" class="rel-label">«config»</text>
+</svg>
