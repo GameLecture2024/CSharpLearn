@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 840" width="1100" height="840">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .card { fill: #1e293b; stroke: #334155; stroke-width: 2; }
+      .header-bg { fill: #1e1b4b; }
+      .title { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 26px; font-weight: 800; fill: #f8fafc; }
+      .subtitle { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 14px; font-weight: 500; fill: #94a3b8; }
+      .sec-title { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 17px; font-weight: 700; fill: #38bdf8; }
+      .th-text { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 14px; font-weight: 700; fill: #e2e8f0; }
+      .td-text { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 14px; font-weight: 500; fill: #cbd5e1; }
+      .code-font { font-family: 'Consolas', 'Monaco', monospace; font-weight: 700; }
+      .bad { fill: #f87171; }
+      .warn { fill: #fbbf24; }
+      .good { fill: #34d399; }
+      .axis-label { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 12px; fill: #94a3b8; }
+      .legend-text { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 13px; font-weight: 600; fill: #e2e8f0; }
+      .callout-text { font-family: 'Pretendard', 'Malgun Gothic', sans-serif; font-size: 14px; fill: #e2e8f0; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1100" height="840" rx="16" class="bg"/>
+
+  <!-- Header -->
+  <rect x="30" y="25" width="1040" height="82" rx="12" class="header-bg" stroke="#4f46e5" stroke-width="1.5"/>
+  <text x="55" y="60" class="title">📊 자료구조 변경에 따른 빅오(Big-O) 효율성 비교</text>
+  <text x="55" y="88" class="subtitle">쿠키 러닝 게임(오브젝트 N개)에서 자료구조 선택이 프레임 연산량과 메모리 효율에 미치는 영향</text>
+
+  <!-- Section 1: Big-O Comparison Table -->
+  <rect x="30" y="125" width="1040" height="275" rx="12" class="card"/>
+  <text x="55" y="160" class="sec-title">1. 핵심 게임 연산별 시간 복잡도(Time Complexity) 비교</text>
+
+  <!-- Table Header -->
+  <rect x="55" y="178" width="990" height="40" rx="6" fill="#0f172a"/>
+  <text x="75" y="203" class="th-text">자료구조 방식</text>
+  <text x="315" y="203" class="th-text" text-anchor="middle">뒤에 추가 (생성)</text>
+  <text x="485" y="203" class="th-text" text-anchor="middle">앞에서 삭제 (이탈)</text>
+  <text x="665" y="203" class="th-text" text-anchor="middle">전체 순회 (이동/충돌)</text>
+  <text x="885" y="203" class="th-text" text-anchor="middle">메모리 / GC 부하</text>
+
+  <!-- Row 1: Fixed Array -->
+  <line x1="55" y1="262" x2="1045" y2="262" stroke="#334155" stroke-width="1"/>
+  <text x="75" y="245" class="td-text" font-weight="700" fill="#f8fafc">① 일반 고정 배열 (Array)</text>
+  <text x="315" y="245" class="code-font warn" text-anchor="middle">O(N) (재할당 시)</text>
+  <text x="485" y="245" class="code-font bad" text-anchor="middle">O(N) (한 칸씩 당김)</text>
+  <text x="665" y="245" class="code-font good" text-anchor="middle">O(N) (빠른 캐시)</text>
+  <text x="885" y="245" class="td-text bad" text-anchor="middle">크기 고정 / 복사 비용 큼</text>
+
+  <!-- Row 2: Linked List -->
+  <line x1="55" y1="306" x2="1045" y2="306" stroke="#334155" stroke-width="1"/>
+  <text x="75" y="289" class="td-text" font-weight="700" fill="#f8fafc">② 연결 리스트 (LinkedList)</text>
+  <text x="315" y="289" class="code-font good" text-anchor="middle">O(1)</text>
+  <text x="485" y="289" class="code-font good" text-anchor="middle">O(1)</text>
+  <text x="665" y="289" class="code-font warn" text-anchor="middle">O(N) (캐시 미스 느림)</text>
+  <text x="885" y="289" class="td-text bad" text-anchor="middle">노드 생성/파괴 GC 발생</text>
+
+  <!-- Row 3: Dynamic List -->
+  <line x1="55" y1="350" x2="1045" y2="350" stroke="#334155" stroke-width="1"/>
+  <text x="75" y="333" class="td-text" font-weight="700" fill="#f8fafc">③ 동적 배열 (List&lt;T&gt;)</text>
+  <text x="315" y="333" class="code-font good" text-anchor="middle">O(1) (분할 상환)</text>
+  <text x="485" y="333" class="code-font bad" text-anchor="middle">O(N) (RemoveAt(0))</text>
+  <text x="665" y="333" class="code-font good" text-anchor="middle">O(N) (최고 순회 속도)</text>
+  <text x="885" y="333" class="td-text warn" text-anchor="middle">삭제 시 인스턴스 GC 유발</text>
+
+  <!-- Row 4: Ring Buffer / Object Pool (Highlighted) -->
+  <rect x="55" y="352" width="990" height="40" rx="6" fill="#064e3b" opacity="0.55"/>
+  <text x="75" y="377" class="td-text" font-weight="800" fill="#34d399">④ 원형 큐 + 오브젝트 풀링 ★</text>
+  <text x="315" y="377" class="code-font good" text-anchor="middle">O(1) (포인터 이동)</text>
+  <text x="485" y="377" class="code-font good" text-anchor="middle">O(1) (비활성 전환)</text>
+  <text x="665" y="377" class="code-font good" text-anchor="middle">O(N) (연속 메모리)</text>
+  <text x="885" y="377" class="td-text good" font-weight="700" text-anchor="middle">GC 0회 (Zero Allocation)</text>
+
+  <!-- Section 2: Growth Graph (Left) -->
+  <rect x="30" y="420" width="510" height="390" rx="12" class="card"/>
+  <text x="55" y="455" class="sec-title">2. 오브젝트 수(N) 증가에 따른 삭제 연산량 비교</text>
+  <text x="55" y="477" class="subtitle">화면 밖으로 벗어난 오브젝트를 매번 제거할 때의 비용 차이</text>
+
+  <!-- Graph Axes -->
+  <line x1="105" y1="710" x2="495" y2="710" stroke="#64748b" stroke-width="2"/> <!-- X-axis -->
+  <line x1="105" y1="510" x2="105" y2="710" stroke="#64748b" stroke-width="2"/> <!-- Y-axis -->
+
+  <!-- Grid Lines -->
+  <line x1="105" y1="660" x2="495" y2="660" stroke="#334155" stroke-dasharray="4 4"/>
+  <line x1="105" y1="610" x2="495" y2="610" stroke="#334155" stroke-dasharray="4 4"/>
+  <line x1="105" y1="560" x2="495" y2="560" stroke="#334155" stroke-dasharray="4 4"/>
+  <line x1="105" y1="510" x2="495" y2="510" stroke="#334155" stroke-dasharray="4 4"/>
+
+  <!-- Axis Labels -->
+  <text x="300" y="742" class="axis-label" text-anchor="middle">화면 내 활성 오브젝트 수 (N)</text>
+  <text x="105" y="727" class="axis-label" text-anchor="middle">0</text>
+  <text x="235" y="727" class="axis-label" text-anchor="middle">30개</text>
+  <text x="365" y="727" class="axis-label" text-anchor="middle">100개</text>
+  <text x="485" y="727" class="axis-label" text-anchor="middle">300개+</text>
+  <text x="65" y="610" class="axis-label" text-anchor="middle" transform="rotate(-90 65,610)">연산 비용 (Operations)</text>
+
+  <!-- O(N^2) Curve (Worst: Repeated RemoveAt(0) inside loop) -->
+  <path d="M 105 710 Q 260 700 350 515" fill="none" stroke="#f87171" stroke-width="3" stroke-dasharray="6 4"/>
+  <text x="360" y="525" class="code-font bad" font-size="13">O(N²) 반복 앞쪽 삭제</text>
+
+  <!-- O(N) Line (Single Shift in Array/List) -->
+  <line x1="105" y1="710" x2="485" y2="555" stroke="#fbbf24" stroke-width="3"/>
+  <text x="415" y="545" class="code-font warn" font-size="13">O(N) 일반 리스트</text>
+
+  <!-- O(1) Line (Circular Queue / Object Pool) -->
+  <line x1="105" y1="692" x2="485" y2="692" stroke="#34d399" stroke-width="4"/>
+  <circle cx="485" cy="692" r="5" fill="#34d399"/>
+  <text x="335" y="680" class="code-font good" font-size="13">O(1) 원형 큐 / 풀링 (일정)</text>
+
+  <!-- Graph Bottom Note -->
+  <rect x="55" y="758" width="460" height="36" rx="6" fill="#0f172a"/>
+  <text x="285" y="781" class="callout-text" text-anchor="middle" font-size="13">
+    오브젝트가 많아져도 <tspan fill="#34d399" font-weight="700">O(1)</tspan> 구조는 연산량이 전혀 늘어나지 않음
+  </text>
+
+  <!-- Section 3: Architecture Transformation Flow (Right) -->
+  <rect x="560" y="420" width="510" height="390" rx="12" class="card"/>
+  <text x="585" y="455" class="sec-title">3. 자료구조 변경 전·후 동작 방식 비교</text>
+  <text x="585" y="477" class="subtitle">앞쪽 요소 제거 시 발생하는 데이터 이동 비용의 차이</text>
+
+  <!-- Before Box -->
+  <rect x="585" y="495" width="460" height="122" rx="8" fill="#0f172a" stroke="#f87171" stroke-width="1.5"/>
+  <text x="602" y="520" class="th-text" fill="#f87171">❌ 변경 전: 일반 List&lt;T&gt;에서 RemoveAt(0) 호출 → O(N)</text>
+  
+  <!-- Array cells Before -->
+  <g transform="translate(605, 535)">
+    <rect x="0" y="0" width="68" height="34" rx="4" fill="#7f1d1d" stroke="#f87171"/>
+    <text x="34" y="22" class="td-text" text-anchor="middle" fill="#fecaca">[0] 삭제</text>
+
+    <rect x="82" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#64748b"/>
+    <text x="116" y="22" class="td-text" text-anchor="middle">[1] 젤리</text>
+
+    <rect x="164" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#64748b"/>
+    <text x="198" y="22" class="td-text" text-anchor="middle">[2] 가시</text>
+
+    <rect x="246" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#64748b"/>
+    <text x="280" y="22" class="td-text" text-anchor="middle">[3] 함정</text>
+
+    <!-- Shift arrows -->
+    <path d="M 116 42 Q 75 56 34 42" fill="none" stroke="#fbbf24" stroke-width="2"/>
+    <path d="M 198 42 Q 157 56 116 42" fill="none" stroke="#fbbf24" stroke-width="2"/>
+    <path d="M 280 42 Q 239 56 198 42" fill="none" stroke="#fbbf24" stroke-width="2"/>
+    <text x="330" y="22" class="axis-label" fill="#fbbf24">← 전부 앞으로 복사</text>
+  </g>
+  <text x="605" y="603" class="axis-label">빈자리를 메우기 위해 뒤의 모든 N-1개 요소를 한 칸씩 앞으로 이동</text>
+
+  <!-- After Box -->
+  <rect x="585" y="632" width="460" height="122" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text x="602" y="657" class="th-text" fill="#34d399">✅ 변경 후: 원형 큐(Ring Buffer) / 풀링 적용 → O(1)</text>
+
+  <!-- Array cells After -->
+  <g transform="translate(605, 672)">
+    <rect x="0" y="0" width="68" height="34" rx="4" fill="#064e3b" stroke="#34d399" stroke-dasharray="3 2"/>
+    <text x="34" y="22" class="td-text" text-anchor="middle" fill="#6ee7b7">대기(재사용)</text>
+
+    <rect x="82" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#34d399"/>
+    <text x="116" y="22" class="td-text" text-anchor="middle">[1] 젤리</text>
+
+    <rect x="164" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#34d399"/>
+    <text x="198" y="22" class="td-text" text-anchor="middle">[2] 가시</text>
+
+    <rect x="246" y="0" width="68" height="34" rx="4" fill="#1e293b" stroke="#34d399"/>
+    <text x="280" y="22" class="td-text" text-anchor="middle">[3] 함정</text>
+
+    <!-- Head pointer move -->
+    <text x="116" y="52" class="code-font good" font-size="12" text-anchor="middle">▲ Head 포인터만 이동</text>
+    <text x="330" y="22" class="axis-label" fill="#34d399">데이터 이동 없음!</text>
+  </g>
+  <text x="605" y="740" class="axis-label">데이터 복사 없이 시작 인덱스(Head)만 +1 변경하고 기존 객체 재활용</text>
+
+  <!-- Summary Footer -->
+  <text x="815" y="786" class="callout-text" text-anchor="middle" font-size="13">
+    결과: 프레임 드랍 원인인 <tspan fill="#f87171" font-weight="700">배열 복사 &amp; GC</tspan>를 제거해 저사양 기기에서도 일정한 속도 유지
+  </text>
+</svg>

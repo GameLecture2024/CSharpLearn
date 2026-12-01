@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">
+  <defs>
+    <style>
+      .bg { fill: #0F172A; }
+      .card { fill: #1E293B; stroke: #334155; stroke-width: 2; }
+      .header-bg { fill: #2563EB; }
+      .title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 22px; font-weight: bold; fill: #FFFFFF; }
+      .subtitle { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 13px; fill: #DBEAFE; }
+      .label { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 15px; font-weight: bold; fill: #38BDF8; }
+      .step-num { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: bold; fill: #FBBF24; }
+      .step-title { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 14px; font-weight: bold; fill: #F8FAFC; }
+      .text { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-size: 13.5px; fill: #E2E8F0; }
+      .code { font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; fill: #A7F3D0; }
+      .badge { font-family: 'Consolas', 'Monaco', monospace; font-size: 14px; font-weight: bold; fill: #34D399; }
+      .divider { stroke: #334155; stroke-width: 1; }
+      .box { fill: #0F172A; stroke: #334155; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" width="960" height="720" rx="16" />
+
+  <!-- Main Card -->
+  <rect class="card" x="28" y="24" width="904" height="672" rx="14" />
+
+  <!-- Header -->
+  <path class="header-bg" d="M 42 24 L 918 24 Q 932 24 932 38 L 932 88 L 28 88 L 28 38 Q 28 24 42 24 Z" />
+  <text class="title" x="52" y="56">코요테 타임 (Coyote Time) 알고리즘 명세서</text>
+  <text class="subtitle" x="52" y="77">DeltaTime 기반 러닝 게임 점프 유예 판정 설계</text>
+
+  <!-- 1. 문제 -->
+  <circle cx="56" cy="116" r="4" fill="#38BDF8" />
+  <text class="label" x="70" y="121">문제:</text>
+  <text class="text" x="115" y="121">캐릭터가 발판(지형) 끝을 벗어나 공중에 뜬 직후 아주 짧은 시간(50ms~100ms) 내에 점프를 입력했을 때,</text>
+  <text class="text" x="70" y="143">이를 추락 상태로 보지 않고 지상 점프와 동일하게 처리하여 조작감을 보정해야 한다.</text>
+
+  <line class="divider" x1="52" y1="162" x2="908" y2="162" />
+
+  <!-- 2. 단계 -->
+  <circle cx="56" cy="186" r="4" fill="#38BDF8" />
+  <text class="label" x="70" y="191">단계:</text>
+
+  <!-- Step 1 -->
+  <rect class="box" x="70" y="204" width="838" height="76" rx="8" />
+  <text class="step-num" x="86" y="227">1.</text>
+  <text class="step-title" x="104" y="227">지면 접촉 감지 및 타이머 초기화:</text>
+  <text class="text" x="305" y="227">매 프레임 캐릭터의 발밑이 바닥(또는 발판)과 닿아 있는지 검사한다.</text>
+  <text class="text" x="86" y="250">닿아 있다면 코요테 타이머(<tspan class="code">coyoteTimer</tspan>)를 최대 허용 시간(<tspan class="code">0.05초</tspan> 또는 <tspan class="code">0.1초</tspan>)으로 충전하고 점프 사용 여부(<tspan class="code">hasJumped</tspan>)를 <tspan class="code">false</tspan>로 초기화한다.</text>
+
+  <!-- Step 2 -->
+  <rect class="box" x="70" y="290" width="838" height="76" rx="8" />
+  <text class="step-num" x="86" y="313">2.</text>
+  <text class="step-title" x="104" y="313">공중 이탈 시 유예 시간 차감:</text>
+  <text class="text" x="292" y="313">발이 지면에서 떨어졌고 아직 점프를 사용하지 않았다면(<tspan class="code">!isGrounded &amp;&amp; !hasJumped</tspan>),</text>
+  <text class="text" x="86" y="336">기기 성능과 무관하게 정확한 시간을 재기 위해 매 프레임 <tspan class="code">coyoteTimer</tspan>에서 <tspan class="code">deltaTime</tspan>을 차감한다.</text>
+
+  <!-- Step 3 -->
+  <rect class="box" x="70" y="376" width="838" height="76" rx="8" />
+  <text class="step-num" x="86" y="399">3.</text>
+  <text class="step-title" x="104" y="399">점프 입력 판정 및 실행:</text>
+  <text class="text" x="262" y="399">사용자가 점프 키를 눌렀을 때 <tspan class="code">(isGrounded || coyoteTimer &gt; 0) &amp;&amp; !hasJumped</tspan> 조건을 검사한다.</text>
+  <text class="text" x="86" y="422">참이면 수직 속도(<tspan class="code">vy</tspan>)에 점프력을 부여하고, 중복 점프와 타이머 재사용을 막기 위해 <tspan class="code">hasJumped = true</tspan> 및 <tspan class="code">coyoteTimer = 0</tspan>으로 잠근다.</text>
+
+  <line class="divider" x1="52" y1="470" x2="908" y2="470" />
+
+  <!-- 3. 쓰는 곳 -->
+  <circle cx="56" cy="496" r="4" fill="#38BDF8" />
+  <text class="label" x="70" y="501">쓰는 곳 (클래스 · 메서드):</text>
+  <text class="text" x="242" y="501"><tspan class="code">Character.Update(float deltaTime)</tspan> (타이머 갱신),  <tspan class="code">Character.Jump()</tspan> (점프 가능 여부 판정 및 실행)</text>
+
+  <line class="divider" x1="52" y1="520" x2="908" y2="520" />
+
+  <!-- 4. 시간 복잡도 -->
+  <circle cx="56" cy="546" r="4" fill="#38BDF8" />
+  <text class="label" x="70" y="551">시간 복잡도:</text>
+  <text class="badge" x="160" y="551">O(1)</text>
+  <text class="text" x="202" y="551">(매 프레임 단순 상태 플래그 비교와 실수 뺄셈 연산만 수행하므로 상수 시간이 소요됨)</text>
+
+  <line class="divider" x1="52" y1="570" x2="908" y2="570" />
+
+  <!-- 5. 실제 게임과 다른 점 -->
+  <circle cx="56" cy="596" r="4" fill="#38BDF8" />
+  <text class="label" x="70" y="601">실제 게임과 다른 점:</text>
+  <text class="text" x="215" y="601">상용 게임에서는 발판 모서리에 발끝이 1~2픽셀 걸쳤을 때 미끄러지는 물리 처리, 경사면(<tspan class="code">Slope</tspan>) 이탈 판정,</text>
+  <text class="text" x="70" y="625">점프 키를 떼는 시점에 따른 가변 점프(<tspan class="code">Variable Jump</tspan>) 등이 결합되지만, 본 알고리즘에서는 <tspan class="step-title">단순 사각형(AABB) 바닥 좌표 기준의</tspan></text>
+  <text class="text" x="70" y="649"><tspan class="step-title">이탈 여부와 고정된 유예 타이머</tspan>만으로 핵심 로직을 단순화했습니다.</text>
+</svg>

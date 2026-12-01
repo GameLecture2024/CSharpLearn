@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 780" width="1150" height="780">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: bold; fill: #1e293b; }
+      .subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; fill: #64748b; }
+      .class-box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 6; ry: 6; filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.08)); }
+      .header-abstract { fill: #475569; }
+      .header-class { fill: #2563eb; }
+      .header-manager { fill: #059669; }
+      .header-enum { fill: #7c3aed; }
+      .class-name { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #ffffff; text-anchor: middle; }
+      .stereotype { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-style: italic; fill: #e2e8f0; text-anchor: middle; }
+      .member-text { font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; fill: #1e293b; }
+      .divider { stroke: #cbd5e1; stroke-width: 1.5; }
+      .rel-line { stroke: #475569; stroke-width: 2; fill: none; }
+      .rel-dashed { stroke: #475569; stroke-width: 2; stroke-dasharray: 6,4; fill: none; }
+      .rel-label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #475569; font-weight: bold; }
+    </style>
+
+    <!-- 상속 화살표 (빈 삼각형) -->
+    <marker id="inherit" viewBox="0 0 16 16" refX="15" refY="8" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M 1 1 L 15 8 L 1 15 z" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+    </marker>
+
+    <!-- 연관/의존 화살표 (일반 화살표) -->
+    <marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11" fill="none" stroke="#475569" stroke-width="2"/>
+    </marker>
+
+    <!-- 합성 마름모 (채워진 마름모) -->
+    <marker id="composition" viewBox="0 0 16 16" refX="1" refY="8" markerWidth="12" markerHeight="12" orient="auto-start-reverse">
+      <path d="M 1 8 L 8 3 L 15 8 L 8 13 z" fill="#475569" stroke="#475569" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- 배경 -->
+  <rect width="100%" height="100%" class="bg"/>
+  <text x="30" y="38" class="title">DeltaTime 기반 러닝 게임 클래스 다이어그램 (UML)</text>
+  <text x="30" y="58" class="subtitle">기기 성능과 무관하게 일정한 이동 속도를 보장하는 객체지향 구조</text>
+
+  <!-- ==================== 1. GameObject (Abstract) ==================== -->
+  <g transform="translate(380, 85)">
+    <rect width="260" height="175" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 254 0 Q 260 0 260 6 L 260 44 L 0 44 Z" class="header-abstract"/>
+    <text x="130" y="17" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="130" y="35" class="class-name">GameObject</text>
+    
+    <text x="12" y="64" class="member-text">+ X : float</text>
+    <text x="12" y="81" class="member-text">+ Y : float</text>
+    <text x="12" y="98" class="member-text">+ Width : float</text>
+    <text x="12" y="115" class="member-text">+ Height : float</text>
+    
+    <line x1="0" y1="126" x2="260" y2="126" class="divider"/>
+    <text x="12" y="145" class="member-text">+ Update(deltaTime: float) : void</text>
+    <text x="12" y="162" class="member-text">+ IsColliding(other: GameObject) : bool</text>
+  </g>
+
+  <!-- ==================== 2. GameManager ==================== -->
+  <g transform="translate(830, 85)">
+    <rect width="290" height="175" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 284 0 Q 290 0 290 6 L 290 36 L 0 36 Z" class="header-manager"/>
+    <text x="145" y="23" class="class-name">GameManager</text>
+    
+    <text x="12" y="56" class="member-text">- player : Character</text>
+    <text x="12" y="73" class="member-text">- jellies : List&lt;Jelly&gt;</text>
+    <text x="12" y="90" class="member-text">- obstacles : List&lt;Obstacle&gt;</text>
+    <text x="12" y="107" class="member-text">- lastFrameTime : DateTime</text>
+    
+    <line x1="0" y1="118" x2="290" y2="118" class="divider"/>
+    <text x="12" y="138" class="member-text">+ StartGame() : void</text>
+    <text x="12" y="155" class="member-text">+ GameLoop() : void</text>
+  </g>
+
+  <!-- ==================== 3. Character ==================== -->
+  <g transform="translate(30, 330)">
+    <rect width="270" height="225" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 264 0 Q 270 0 270 6 L 270 36 L 0 36 Z" class="header-class"/>
+    <text x="135" y="23" class="class-name">Character</text>
+    
+    <text x="12" y="56" class="member-text">+ Name : string</text>
+    <text x="12" y="73" class="member-text">+ Speed : float</text>
+    <text x="12" y="90" class="member-text">+ MaxHealth : float</text>
+    <text x="12" y="107" class="member-text">+ CurrentHealth : float</text>
+    <text x="12" y="124" class="member-text">+ HealthDrainRate : float</text>
+    <text x="12" y="141" class="member-text">+ IsAlive : bool</text>
+    
+    <line x1="0" y1="152" x2="270" y2="152" class="divider"/>
+    <text x="12" y="170" class="member-text">+ Update(deltaTime: float) : void</text>
+    <text x="12" y="187" class="member-text">+ Heal(amount: float) : void</text>
+    <text x="12" y="204" class="member-text">+ TakeDamage(damage: float) : void</text>
+    <text x="12" y="220" class="member-text">+ Fall() : void</text>
+  </g>
+
+  <!-- ==================== 4. Jelly ==================== -->
+  <g transform="translate(380, 330)">
+    <rect width="260" height="135" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 254 0 Q 260 0 260 6 L 260 36 L 0 36 Z" class="header-class"/>
+    <text x="130" y="23" class="class-name">Jelly</text>
+    
+    <text x="12" y="58" class="member-text">+ HealAmount : float</text>
+    <text x="12" y="75" class="member-text">+ IsCollected : bool</text>
+    
+    <line x1="0" y1="88" x2="260" y2="88" class="divider"/>
+    <text x="12" y="110" class="member-text">+ Update(deltaTime: float) : void</text>
+  </g>
+
+  <!-- ==================== 5. Obstacle (Abstract) ==================== -->
+  <g transform="translate(720, 330)">
+    <rect width="260" height="145" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 254 0 Q 260 0 260 6 L 260 44 L 0 44 Z" class="header-abstract"/>
+    <text x="130" y="17" class="stereotype">&lt;&lt;abstract&gt;&gt;</text>
+    <text x="130" y="35" class="class-name">Obstacle</text>
+    
+    <text x="12" y="64" class="member-text"># Type : ObstacleType</text>
+    <text x="12" y="81" class="member-text"># Damage : float</text>
+    
+    <line x1="0" y1="95" x2="260" y2="95" class="divider"/>
+    <text x="12" y="118" class="member-text">+ Update(deltaTime: float) : void</text>
+  </g>
+
+  <!-- ==================== 6. ObstacleType (Enum) ==================== -->
+  <g transform="translate(1010, 330)">
+    <rect width="120" height="125" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 114 0 Q 120 0 120 6 L 120 44 L 0 44 Z" class="header-enum"/>
+    <text x="60" y="17" class="stereotype">&lt;&lt;enum&gt;&gt;</text>
+    <text x="60" y="35" class="class-name">ObstacleType</text>
+    
+    <text x="12" y="66" class="member-text">FlyingTrap</text>
+    <text x="12" y="86" class="member-text">SpikeTrap</text>
+    <text x="12" y="106" class="member-text">Pitfall</text>
+  </g>
+
+  <!-- ==================== 7. FlyingTrap ==================== -->
+  <g transform="translate(490, 580)">
+    <rect width="230" height="115" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 224 0 Q 230 0 230 6 L 230 36 L 0 36 Z" class="header-class"/>
+    <text x="115" y="23" class="class-name">FlyingTrap</text>
+    
+    <text x="12" y="58" class="member-text">+ FlySpeed : float</text>
+    <line x1="0" y1="72" x2="230" y2="72" class="divider"/>
+    <text x="12" y="95" class="member-text">+ Update(deltaTime: float) : void</text>
+  </g>
+
+  <!-- ==================== 8. SpikeTrap ==================== -->
+  <g transform="translate(745, 580)">
+    <rect width="215" height="100" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 209 0 Q 215 0 215 6 L 215 36 L 0 36 Z" class="header-class"/>
+    <text x="107" y="23" class="class-name">SpikeTrap</text>
+    
+    <line x1="0" y1="52" x2="215" y2="52" class="divider"/>
+    <text x="12" y="78" class="member-text">+ Update(deltaTime: float) : void</text>
+  </g>
+
+  <!-- ==================== 9. Pitfall ==================== -->
+  <g transform="translate(985, 580)">
+    <rect width="145" height="100" class="class-box"/>
+    <path d="M 0 6 Q 0 0 6 0 L 139 0 Q 145 0 145 6 L 145 36 L 0 36 Z" class="header-class"/>
+    <text x="72" y="23" class="class-name">Pitfall</text>
+    
+    <line x1="0" y1="52" x2="145" y2="52" class="divider"/>
+    <text x="12" y="78" class="member-text">+ Update(deltaTime) : void</text>
+  </g>
+
+  <!-- ==================== 관계선 (Relationships) ==================== -->
+  
+  <!-- GameObject 상속 트리 (Character, Jelly, Obstacle -> GameObject) -->
+  <path d="M 165 330 L 165 295 L 850 295 L 850 330" class="rel-line"/>
+  <path d="M 510 330 L 510 262" class="rel-line" marker-end="url(#inherit)"/>
+
+  <!-- Obstacle 상속 트리 (FlyingTrap, SpikeTrap, Pitfall -> Obstacle) -->
+  <path d="M 605 580 L 605 530 L 1057 530 L 1057 580" class="rel-line"/>
+  <path d="M 850 580 L 850 477" class="rel-line" marker-end="url(#inherit)"/>
+
+  <!-- Obstacle -> ObstacleType 연관 -->
+  <path d="M 980 395 L 1008 395" class="rel-dashed" marker-end="url(#arrow)"/>
+
+  <!-- GameManager 관리 관계 (Has-a / Manages) -->
+  <!-- GameManager -> Obstacle -->
+  <path d="M 900 260 L 900 328" class="rel-line" marker-start="url(#composition)" marker-end="url(#arrow)"/>
+  <text x="908" y="305" class="rel-label">0..*</text>
+
+  <!-- GameManager -> Jelly -->
+  <path d="M 830 220 L 665 220 L 665 385 L 642 385" class="rel-line" marker-start="url(#composition)" marker-end="url(#arrow)"/>
+  <text x="673" y="375" class="rel-label">0..*</text>
+
+  <!-- GameManager -> Character -->
+  <path d="M 830 140 L 700 140 L 700 280 L 120 280 L 120 328" class="rel-line" marker-start="url(#composition)" marker-end="url(#arrow)"/>
+  <text x="130" y="320" class="rel-label">1</text>
+
+  <!-- 범례 (Legend) -->
+  <g transform="translate(30, 620)">
+    <rect width="330" height="95" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" rx="6"/>
+    <text x="15" y="24" class="rel-label" style="font-size:12px;">UML 표기법 범례 (Legend)</text>
+    
+    <line x1="15" y1="45" x2="65" y2="45" class="rel-line" marker-end="url(#inherit)"/>
+    <text x="75" y="49" class="subtitle">상속 (Inheritance / Extends)</text>
+    
+    <line x1="15" y1="72" x2="65" y2="72" class="rel-line" marker-start="url(#composition)" marker-end="url(#arrow)"/>
+    <text x="75" y="76" class="subtitle">포함 및 생명주기 관리 (Composition)</text>
+  </g>
+</svg>
