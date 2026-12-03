@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수제비 연쇄 충돌 & SAT + 조인트 로프 물리 게임</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0b1320;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 14px;
+  }
+  header {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    background: #131c31;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid #26344f;
+  }
+  h1 { font-size: 1.05rem; font-weight: 700; color: #38bdf8; }
+  .stats { display: flex; gap: 16px; font-size: 0.9rem; flex-wrap: wrap; }
+  .stat-val { font-weight: 700; color: #fbbf24; }
+  .controls {
+    width: 100%;
+    max-width: 1040px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    background: #131c31;
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid #26344f;
+    margin-bottom: 10px;
+    font-size: 0.84rem;
+  }
+  .control-group { display: flex; align-items: center; gap: 7px; }
+  input[type="range"] { accent-color: #38bdf8; cursor: pointer; width: 88px; }
+  input[type="checkbox"] { accent-color: #ef4444; width: 15px; height: 15px; cursor: pointer; }
+  button {
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: background 0.15s;
+  }
+  button:hover { background: #0369a1; }
+  button.secondary { background: #334155; }
+  button.secondary:hover { background: #475569; }
+  button.rope-btn { background: #b45309; }
+  button.rope-btn:hover { background: #d97706; }
+  canvas {
+    width: 100%;
+    max-width: 1040px;
+    height: auto;
+    border-radius: 12px;
+    border: 2px solid #26344f;
+    background: #0f172a;
+    cursor: crosshair;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .legend {
+    width: 100%;
+    max-width: 1040px;
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.8rem;
+    color: #94a3b8;
+    background: #131c31;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid #26344f;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .line-icon { width: 14px; height: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🪨 수제비 연쇄 충돌 & SAT + 조인트 로프(Joint Rope) 게임</h1>
+  <div class="stats">
+    <div>점수: <span id="scoreVal" class="stat-val">0</span></div>
+    <div>최대 연쇄: <span id="maxChainVal" class="stat-val">0</span></div>
+    <div>현재 충돌: <span id="curChainVal" class="stat-val">0 / 6</span></div>
+    <div>돌 반지름: <span id="curRadiusVal" class="stat-val">26.0px</span></div>
+    <div>로프 장력: <span id="ropeTensionVal" class="stat-val">대기</span></div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="control-group">
+    <label for="maxBounces">소멸 충돌(N):</label>
+    <input type="range" id="maxBounces" min="3" max="15" value="6">
+    <span id="maxBouncesLabel" class="stat-val">6회</span>
+  </div>
+  <div class="control-group">
+    <label for="shrinkRate">반경 유지율:</label>
+    <input type="range" id="shrinkRate" min="60" max="92" value="80">
+    <span id="shrinkRateLabel" class="stat-val">80%</span>
+  </div>
+  <div class="control-group">
+    <label for="ropeMode">로프 모드:</label>
+    <select id="ropeMode" style="background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:4px 6px; font-size:0.82rem;">
+      <option value="anchor">발사대 고정 조인트 로프</option>
+      <option value="pendulum">로프 진자 타겟 + 로프 커팅</option>
+      <option value="both" selected>둘 다 활성화 (고정 로프 + 진자 타겟)</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label for="ropeLength">로프 최대길이:</label>
+    <input type="range" id="ropeLength" min="180" max="520" value="340">
+    <span id="ropeLengthLabel" class="stat-val">340px</span>
+  </div>
+  <div class="control-group">
+    <input type="checkbox" id="showHitbox" checked>
+    <label for="showHitbox" style="color:#fca5a5; font-weight:600; cursor:pointer;">히트박스</label>
+  </div>
+  <div class="control-group">
+    <input type="checkbox" id="showSAT" checked>
+    <label for="showSAT" style="color:#fde047; font-weight:600; cursor:pointer;">SAT 투영</label>
+  </div>
+  <div style="margin-left:auto; display:flex; gap:8px;">
+    <button id="cutRopeBtn" class="rope-btn">✂️ 연결 로프 끊기 (Space)</button>
+    <button id="resetTargetsBtn" class="secondary">타겟/로프 재배치</button>
+    <button id="clearBtn">초기화</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas" width="1040" height="580"></canvas>
+
+<div class="legend">
+  <div class="legend-item"><span class="line-icon" style="background:#f59e0b;"></span> Verlet 조인트 로프 (다관절 거리 제약 + 장력 색상 변화)</div>
+  <div class="legend-item"><span class="dot" style="background:#fb923c;"></span> 로프 관절 노드(Joint) & 진자 다각형 타겟</div>
+  <div class="legend-item"><span class="dot" style="background:rgba(239,68,68,0.4); border:1.5px solid #ef4444;"></span> 축소되는 돌 판정 원 (N회 충돌 시 소멸)</div>
+  <div class="legend-item"><span class="line-icon" style="background:#fde047;"></span> SAT 분리축 & MTV 충돌 법선</div>
+  <div class="legend-item">💡 <strong>조작:</strong> 드래그로 돌 발사 / 비행 중 <strong>클릭 또는 Space</strong>로 발사대 로프 분리!</div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+const WATER_Y = 445;
+const LAUNCHER = { x: 115, y: 365 };
+const INITIAL_RADIUS = 26;
+const GRAVITY = 0.25;
+
+let maxBounces = 6;
+let shrinkRate = 0.80;
+let showHitbox = true;
+let showSAT = true;
+let ropeMode = "both";
+let maxRopeLength = 340;
+
+let score = 0;
+let maxChain = 0;
+let isDragging = false;
+let dragCurrent = { x: LAUNCHER.x, y: LAUNCHER.y };
+
+let activeStone = null;
+let launcherRope = null; // 돌과 발사대를 잇는 조인트 로프
+let particles = [];
+let floatingTexts = [];
+let hitSnapshots = [];
+let satDebugInfo = null;
+let ropeTargets = []; // 천장에 조인트 로프로 매달린 진자 다각형 타겟
+let staticTargets = []; // 고정 회전 다각형 타겟
+
+// UI 요소
+const maxBouncesInput = document.getElementById("maxBounces");
+const shrinkRateInput = document.getElementById("shrinkRate");
+const ropeModeSelect = document.getElementById("ropeMode");
+const ropeLengthInput = document.getElementById("ropeLength");
+const showHitboxInput = document.getElementById("showHitbox");
+const showSATInput = document.getElementById("showSAT");
+
+maxBouncesInput.addEventListener("input", (e) => {
+  maxBounces = parseInt(e.target.value, 10);
+  document.getElementById("maxBouncesLabel").textContent = `${maxBounces}회`;
+  updateStats();
+});
+
+shrinkRateInput.addEventListener("input", (e) => {
+  shrinkRate = parseInt(e.target.value, 10) / 100;
+  document.getElementById("shrinkRateLabel").textContent = `${e.target.value}%`;
+});
+
+ropeModeSelect.addEventListener("change", (e) => {
+  ropeMode = e.target.value;
+  spawnTargets();
+});
+
+ropeLengthInput.addEventListener("input", (e) => {
+  maxRopeLength = parseInt(e.target.value, 10);
+  document.getElementById("ropeLengthLabel").textContent = `${maxRopeLength}px`;
+  if (launcherRope && launcherRope.attached) {
+    launcherRope.adjustTotalLength(maxRopeLength);
+  }
+});
+
+showHitboxInput.addEventListener("change", (e) => { showHitbox = e.target.checked; });
+showSATInput.addEventListener("change", (e) => { showSAT = e.target.checked; });
+
+document.getElementById("cutRopeBtn").addEventListener("click", detachLauncherRope);
+document.getElementById("resetTargetsBtn").addEventListener("click", () => {
+  spawnTargets();
+  hitSnapshots = [];
+});
+document.getElementById("clearBtn").addEventListener("click", () => {
+  score = 0;
+  maxChain = 0;
+  activeStone = null;
+  launcherRope = null;
+  hitSnapshots = [];
+  satDebugInfo = null;
+  spawnTargets();
+  updateStats();
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    detachLauncherRope();
+  }
+});
+
+// ==========================================
+// 1. Verlet Integration 기반 다관절 조인트 로프 클래스
+// ==========================================
+class JointRope {
+  constructor(x1, y1, x2, y2, segments, pinStart = true, pinEnd = false) {
+    this.segments = segments;
+    this.pinStart = pinStart;
+    this.pinEnd = pinEnd;
+    this.attached = true;
+    this.points = [];
+    this.sticks = [];
+    this.tensionRatio = 0;
+
+    const totalDist = Math.hypot(x2 - x1, y2 - y1);
+    const segLen = Math.max(8, totalDist / segments);
+
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t;
+      this.points.push({
+        x: px,
+        y: py,
+        oldx: px,
+        oldy: py,
+        pinned: (i === 0 && pinStart) || (i === segments && pinEnd)
+      });
+    }
+
+    for (let i = 0; i < segments; i++) {
+      this.sticks.push({
+        p0: this.points[i],
+        p1: this.points[i + 1],
+        length: segLen
+      });
+    }
+  }
+
+  adjustTotalLength(newTotalLength) {
+    const segLen = newTotalLength / this.segments;
+    for (const s of this.sticks) {
+      s.length = segLen;
+    }
+  }
+
+  getTotalRestLength() {
+    return this.sticks.reduce((sum, s) => sum + s.length, 0);
+  }
+
+  update(gravity = 0.22, damping = 0.992, iterations = 14) {
+    // 1. Verlet 적분 (관성 및 중력 적용)
+    for (const p of this.points) {
+      if (p.pinned) continue;
+      const vx = (p.x - p.oldx) * damping;
+      const vy = (p.y - p.oldy) * damping;
+      p.oldx = p.x;
+      p.oldy = p.y;
+      p.x += vx;
+      p.y += vy + gravity;
+
+      // 수면 저항 효과 (로프 마디가 물에 닿으면 감속)
+      if (p.y > WATER_Y) {
+        p.x -= vx * 0.15;
+        p.y -= vy * 0.2 + gravity * 0.6;
+      }
+    }
+
+    // 2. 거리 제약 조건(Distance Constraint) 반복 해결
+    let maxStretch = 0;
+    for (let iter = 0; iter < iterations; iter++) {
+      for (const s of this.sticks) {
+        const dx = s.p1.x - s.p0.x;
+        const dy = s.p1.y - s.p0.y;
+        const dist = Math.hypot(dx, dy) || 0.0001;
+        const diff = (s.length - dist) / dist;
+
+        if (iter === 0) {
+          const stretch = Math.max(0, (dist - s.length) / s.length);
+          if (stretch > maxStretch) maxStretch = stretch;
+        }
+
+        const offsetX = dx * diff * 0.5;
+        const offsetY = dy * diff * 0.5;
+
+        if (!s.p0.pinned && !s.p1.pinned) {
+          s.p0.x -= offsetX;
+          s.p0.y -= offsetY;
+          s.p1.x += offsetX;
+          s.p1.y += offsetY;
+        } else if (s.p0.pinned && !s.p1.pinned) {
+          s.p1.x += offsetX * 2;
+          s.p1.y += offsetY * 2;
+        } else if (!s.p0.pinned && s.p1.pinned) {
+          s.p0.x -= offsetX * 2;
+          s.p0.y -= offsetY * 2;
+        }
+      }
+    }
+    this.tensionRatio = Math.min(1, maxStretch * 3.5);
+  }
+
+  draw(ctx) {
+    // 장력에 따른 색상 보간 (노란색 -> 주황색 -> 붉은색)
+    const r = 245;
+    const g = Math.round(180 - this.tensionRatio * 130);
+    const b = Math.round(30 - this.tensionRatio * 20);
+    const strokeColor = this.attached ? `rgb(${r},${g},${b})` : "rgba(148,163,184,0.55)";
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(this.points[0].x, this.points[0].y);
+    for (let i = 1; i < this.points.length; i++) {
+      ctx.lineTo(this.points[i].x, this.points[i].y);
+    }
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // 조인트 마디(Joint Nodes) 시각화
+    for (let i = 0; i < this.points.length; i++) {
+      const p = this.points[i];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, i === 0 ? 5.5 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = i === 0 ? "#38bdf8" : (this.attached ? "#fb923c" : "#64748b");
+      ctx.fill();
+      if (i === 0) {
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+// ==========================================
+// 2. 볼록 다각형 생성 & SAT(분리축 정리) 충돌 판정
+// ==========================================
+function createPolygonTarget(x, y, sides, radius, color, points, rotSpeed, ropeAnchor = null) {
+  const localVertices = [];
+  for (let i = 0; i < sides; i++) {
+    const angle = (Math.PI * 2 * i) / sides - Math.PI / 2;
+    const rJitter = radius * (0.9 + 0.14 * Math.cos(i * 1.9));
+    localVertices.push({
+      x: Math.cos(angle) * rJitter,
+      y: Math.sin(angle) * rJitter
+    });
+  }
+
+  let rope = null;
+  if (ropeAnchor) {
+    rope = new JointRope(ropeAnchor.x, ropeAnchor.y, x, y, 10, true, false);
+  }
+
+  return {
+    x, y,
+    vx: 0, vy: 0,
+    sides,
+    radius,
+    color,
+    points,
+    angle: Math.random() * Math.PI * 2,
+    rotSpeed,
+    localVertices,
+    hitFlash: 0,
+    rope,
+    ropeAnchor
+  };
+}
+
+function getWorldVertices(poly) {
+  const cos = Math.cos(poly.angle);
+  const sin = Math.sin(poly.angle);
+  return poly.localVertices.map(v => ({
+    x: poly.x + (v.x * cos - v.y * sin),
+    y: poly.y + (v.x * sin + v.y * cos)
+  }));
+}
+
+function testCirclePolygonSAT(circle, poly) {
+  const vertices = getWorldVertices(poly);
+  const axes = [];
+
+  for (let i = 0; i < vertices.length; i++) {
+    const p1 = vertices[i];
+    const p2 = vertices[(i + 1) % vertices.length];
+    const edgeX = p2.x - p1.x;
+    const edgeY = p2.y - p1.y;
+    const len = Math.hypot(edgeX, edgeY);
+    if (len > 0) {
+      axes.push({ x: -edgeY / len, y: edgeX / len, type: "face" });
+    }
+  }
+
+  let closestVertex = vertices[0];
+  let minDistSq = Infinity;
+  for (const v of vertices) {
+    const dSq = (v.x - circle.x) ** 2 + (v.y - circle.y) ** 2;
+    if (dSq < minDistSq) {
+      minDistSq = dSq;
+      closestVertex = v;
+    }
+  }
+  const vAxisX = circle.x - closestVertex.x;
+  const vAxisY = circle.y - closestVertex.y;
+  const vLen = Math.hypot(vAxisX, vAxisY);
+  if (vLen > 0.0001) {
+    axes.push({ x: vAxisX / vLen, y: vAxisY / vLen, type: "vertex" });
+  }
+
+  let minOverlap = Infinity;
+  let smallestAxis = axes[0];
+  let bestProj = null;
+
+  for (const axis of axes) {
+    let minPoly = Infinity;
+    let maxPoly = -Infinity;
+    for (const v of vertices) {
+      const proj = v.x * axis.x + v.y * axis.y;
+      if (proj < minPoly) minPoly = proj;
+      if (proj > maxPoly) maxPoly = proj;
+    }
+
+    const centerProj = circle.x * axis.x + circle.y * axis.y;
+    const minCircle = centerProj - circle.r;
+    const maxCircle = centerProj + circle.r;
+
+    const overlap = Math.min(maxPoly, maxCircle) - Math.max(minPoly, minCircle);
+    if (overlap < minOverlap) {
+      minOverlap = overlap;
+      smallestAxis = axis;
+      bestProj = { minPoly, maxPoly, minCircle, maxCircle, axis };
+    }
+  }
+
+  const dirX = circle.x - poly.x;
+  const dirY = circle.y - poly.y;
+  if (dirX * smallestAxis.x + dirY * smallestAxis.y < 0) {
+    smallestAxis = { x: -smallestAxis.x, y: -smallestAxis.y, type: smallestAxis.type };
+  }
+
+  return {
+    collided: minOverlap > 0,
+    overlap: minOverlap,
+    normal: smallestAxis,
+    debug: {
+      poly,
+      axis: smallestAxis,
+      overlap: minOverlap,
+      proj: bestProj
+    }
+  };
+}
+
+// ==========================================
+// 3. 타겟 배치 및 로프 상호작용
+// ==========================================
+function spawnTargets() {
+  staticTargets = [];
+  ropeTargets = [];
+
+  if (ropeMode === "pendulum" || ropeMode === "both") {
+    // 천장 조인트 로프에 매달린 다각형 진자 타겟
+    ropeTargets.push(
+      createPolygonTarget(420, 210, 4, 30, "#f59e0b", 250, 0.015, { x: 420, y: 24 }),
+      createPolygonTarget(670, 235, 5, 33, "#a855f7", 300, -0.018, { x: 670, y: 24 }),
+      createPolygonTarget(890, 200, 3, 29, "#ec4899", 350, 0.022, { x: 890, y: 24 })
+    );
+  }
+
+  if (ropeMode === "anchor" || ropeMode === "both") {
+    // 수면 위 고정 회전 다각형 타겟
+    staticTargets.push(
+      createPolygonTarget(545, 360, 6, 31, "#38bdf8", 180, 0.014, null),
+      createPolygonTarget(795, 355, 4, 28, "#22c55e", 220, -0.016, null)
+    );
+  }
+}
+
+function detachLauncherRope() {
+  if (launcherRope && launcherRope.attached) {
+    launcherRope.attached = false;
+    launcherRope.points[launcherRope.points.length - 1].pinned = false;
+    addFloatingText(activeStone ? activeStone.x : LAUNCHER.x, activeStone ? activeStone.y - 24 : LAUNCHER.y, "✂️ 로프 분리!", "#fbbf24");
+    createExplosion(activeStone ? activeStone.x : LAUNCHER.x, activeStone ? activeStone.y : LAUNCHER.y, "#fbbf24", 10);
+  }
+}
+
+function updateStats() {
+  document.getElementById("scoreVal").textContent = score;
+  document.getElementById("maxChainVal").textContent = maxChain;
+  if (activeStone) {
+    document.getElementById("curChainVal").textContent = `${activeStone.bounces} / ${maxBounces}`;
+    document.getElementById("curRadiusVal").textContent = `${activeStone.r.toFixed(1)}px`;
+  } else {
+    document.getElementById("curChainVal").textContent = `0 / ${maxBounces}`;
+    document.getElementById("curRadiusVal").textContent = `${INITIAL_RADIUS.toFixed(1)}px`;
+  }
+
+  const tensionEl = document.getElementById("ropeTensionVal");
+  if (launcherRope && launcherRope.attached && activeStone) {
+    const pct = Math.round(launcherRope.tensionRatio * 100);
+    tensionEl.textContent = pct > 75 ? `팽팽함 (${pct}%)` : `연결됨 (${pct}%)`;
+    tensionEl.style.color = pct > 75 ? "#ef4444" : "#38bdf8";
+  } else if (launcherRope && !launcherRope.attached) {
+    tensionEl.textContent = "분리됨";
+    tensionEl.style.color = "#94a3b8";
+  } else {
+    tensionEl.textContent = "대기";
+    tensionEl.style.color = "#fbbf24";
+  }
+}
+
+function createExplosion(x, y, color, count = 14) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 1.5 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1,
+      r: 2 + Math.random() * 3,
+      color,
+      life: 1.0
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color = "#fff") {
+  floatingTexts.push({ x, y, text, color, life: 1.0 });
+}
+
+function recordHitSnapshot(x, y, r, label, normal = null) {
+  hitSnapshots.push({ x, y, r, label, normal, life: 1.0 });
+  if (hitSnapshots.length > 10) hitSnapshots.shift();
+}
+
+function registerCollision(stone, label, color, hitX, hitY, normal = null) {
+  stone.bounces += 1;
+  stone.r *= shrinkRate;
+  if (stone.bounces > maxChain) maxChain = stone.bounces;
+
+  const bonus = stone.bounces * 20;
+  score += bonus;
+
+  createExplosion(hitX, hitY, color, 12);
+  addFloatingText(hitX, hitY - 16, `${label} (${stone.bounces}/${maxBounces}) R:${stone.r.toFixed(1)}`, color);
+  recordHitSnapshot(hitX, hitY, stone.r, `#${stone.bounces}`, normal);
+
+  if (stone.bounces >= maxBounces || stone.r < 3.5) {
+    createExplosion(stone.x, stone.y, "#f87171", 26);
+    addFloatingText(stone.x, stone.y - 30, `💥 ${stone.bounces}회 연쇄 후 소멸!`, "#f87171");
+    if (launcherRope && launcherRope.attached) {
+      launcherRope.attached = false;
+      launcherRope.points[launcherRope.points.length - 1].pinned = false;
+    }
+    activeStone = null;
+    satDebugInfo = null;
+  }
+  updateStats();
+}
+
+// ==========================================
+// 4. 입력 이벤트 (드래그 발사 및 비행 중 로프 커팅)
+// ==========================================
+function getMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  const pos = getMousePos(e);
+
+  // 돌이 로프에 매달려 비행 중일 때 캔버스를 클릭하면 로프 분리
+  if (activeStone && launcherRope && launcherRope.attached) {
+    detachLauncherRope();
+    return;
+  }
+
+  if (Math.hypot(pos.x - LAUNCHER.x, pos.y - LAUNCHER.y) < 95) {
+    isDragging = true;
+    dragCurrent = pos;
+  }
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (!isDragging) return;
+  const pos = getMousePos(e);
+  const dx = pos.x - LAUNCHER.x;
+  const dy = pos.y - LAUNCHER.y;
+  const dist = Math.hypot(dx, dy);
+  const maxPull = 145;
+  if (dist > maxPull) {
+    dragCurrent.x = LAUNCHER.x + (dx / dist) * maxPull;
+    dragCurrent.y = LAUNCHER.y + (dy / dist) * maxPull;
+  } else {
+    dragCurrent = pos;
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  if (!isDragging) return;
+  isDragging = false;
+  const dx = LAUNCHER.x - dragCurrent.x;
+  const dy = LAUNCHER.y - dragCurrent.y;
+  if (Math.hypot(dx, dy) < 12) return;
+
+  activeStone = {
+    x: LAUNCHER.x,
+    y: LAUNCHER.y,
+    vx: dx * 0.165,
+    vy: dy * 0.165,
+    r: INITIAL_RADIUS,
+    bounces: 0,
+    trail: []
+  };
+
+  // 발사대 조인트 로프 모드일 경우 돌과 발사대를 Verlet 로프로 연결
+  if (ropeMode === "anchor" || ropeMode === "both") {
+    launcherRope = new JointRope(LAUNCHER.x, LAUNCHER.y, activeStone.x, activeStone.y, 14, true, true);
+    launcherRope.adjustTotalLength(maxRopeLength);
+  } else {
+    launcherRope = null;
+  }
+
+  hitSnapshots = [];
+  satDebugInfo = null;
+  updateStats();
+});
+
+// ==========================================
+// 5. 물리 업데이트 루프 (로프 제약 + SAT 충돌 통합)
+// ==========================================
+function update() {
+  // A. 천장 진자 로프 타겟 업데이트
+  for (const rt of ropeTargets) {
+    rt.angle += rt.rotSpeed;
+    if (rt.hitFlash > 0) rt.hitFlash -= 0.05;
+
+    if (rt.rope) {
+      const endPt = rt.rope.points[rt.rope.points.length - 1];
+      // 타겟의 속도를 로프 끝 마디에 동기화
+      endPt.x = rt.x;
+      endPt.y = rt.y;
+      endPt.oldx = rt.x - rt.vx;
+      endPt.oldy = rt.y - rt.vy;
+
+      rt.rope.update(0.24, 0.996, 12);
+
+      // 로프 제약이 적용된 후 타겟 위치 및 속도 갱신
+      rt.vx = endPt.x - endPt.oldx;
+      rt.vy = endPt.y - endPt.oldy;
+      rt.x = endPt.x;
+      rt.y = endPt.y;
+    }
+  }
+
+  for (const st of staticTargets) {
+    st.angle += st.rotSpeed;
+    if (st.hitFlash > 0) st.hitFlash -= 0.05;
+  }
+
+  // B. 발사대 조인트 로프 업데이트
+  if (launcherRope) {
+    if (launcherRope.attached && activeStone) {
+      const endPt = launcherRope.points[launcherRope.points.length - 1];
+      endPt.x = activeStone.x;
+      endPt.y = activeStone.y;
+      endPt.oldx = activeStone.x - activeStone.vx;
+      endPt.oldy = activeStone.y - activeStone.vy;
+    }
+    launcherRope.update(0.20, 0.994, 15);
+  }
+
+  // C. 돌 물리 이동 및 로프 장력 커플링
+  if (activeStone) {
+    const s = activeStone;
+    s.trail.push({ x: s.x, y: s.y, r: s.r });
+    if (s.trail.length > 26) s.trail.shift();
+
+    s.vy += GRAVITY;
+    s.x += s.vx;
+    s.y += s.vy;
+
+    // 발사대 조인트 로프의 최대 거리 제약(Swing Constraint)을 돌 속도에 반영
+    if (launcherRope && launcherRope.attached) {
+      const maxLen = launcherRope.getTotalRestLength();
+      const dx = s.x - LAUNCHER.x;
+      const dy = s.y - LAUNCHER.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > maxLen) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        // 로프 반경 안쪽으로 위치 보정 (진자 운동 발생)
+        s.x = LAUNCHER.x + nx * maxLen;
+        s.y = LAUNCHER.y + ny * maxLen;
+
+        // 로프 방향 바깥쪽 속도 성분 제거 (장력 반작용)
+        const radialVel = s.vx * nx + s.vy * ny;
+        if (radialVel > 0) {
+          s.vx -= radialVel * nx * 1.02;
+          s.vy -= radialVel * ny * 1.02;
+        }
+      }
+      // 로프 마디의 끝점을 돌 위치에 최종 고정
+      const endPt = launcherRope.points[launcherRope.points.length - 1];
+      endPt.x = s.x;
+      endPt.y = s.y;
+    }
+
+    // 1) 수면 수제비 판정
+    if (s.y + s.r >= WATER_Y && s.vy > 0) {
+      const speed = Math.hypot(s.vx, s.vy);
+      const angleDeg = Math.abs(Math.atan2(s.vy, Math.abs(s.vx)) * (180 / Math.PI));
+      const hitX = s.x;
+      const hitY = WATER_Y;
+
+      if (angleDeg <= 46 && speed >= 3.2) {
+        s.y = WATER_Y - s.r;
+        s.vy = -Math.abs(s.vy) * 0.78;
+        s.vx *= 0.93;
+        registerCollision(s, "수제비 반사!", "#38bdf8", hitX, hitY, { x: 0, y: -1 });
+      } else {
+        createExplosion(hitX, hitY, "#0284c7", 20);
+        addFloatingText(hitX, hitY - 20, `입수! (${angleDeg.toFixed(0)}° 가라앉음)`, "#38bdf8");
+        if (launcherRope && launcherRope.attached) {
+          launcherRope.attached = false;
+          launcherRope.points[launcherRope.points.length - 1].pinned = false;
+        }
+        activeStone = null;
+        satDebugInfo = null;
+        updateStats();
+      }
+    }
+
+    // 2) 좌우 벽 및 천장 반사
+    if (activeStone) {
+      if (s.x + s.r >= W) {
+        s.x = W - s.r;
+        s.vx = -Math.abs(s.vx) * 0.85;
+        registerCollision(s, "우측 벽 반사!", "#a78bfa", W, s.y, { x: -1, y: 0 });
+      } else if (s.x - s.r <= 0 && s.vx < 0) {
+        s.x = s.r;
+        s.vx = Math.abs(s.vx) * 0.85;
+        registerCollision(s, "좌측 벽 반사!", "#a78bfa", 0, s.y, { x: 1, y: 0 });
+      }
+      if (activeStone && s.y - s.r <= 0 && s.vy < 0) {
+        s.y = s.r;
+        s.vy = Math.abs(s.vy) * 0.85;
+        registerCollision(s, "천장 반사!", "#a78bfa", s.x, 0, { x: 0, y: 1 });
+      }
+    }
+
+    // 3) 모든 다각형 타겟(로프 진자 타겟 + 고정 타겟)과 SAT 충돌 검사
+    const allTargets = [...ropeTargets, ...staticTargets];
+    if (activeStone && allTargets.length > 0) {
+      let nearestSat = null;
+      let nearestDist = Infinity;
+
+      for (let i = 0; i < allTargets.length; i++) {
+        if (!activeStone) break;
+        const t = allTargets[i];
+        const satResult = testCirclePolygonSAT(s, t);
+
+        const dist = Math.hypot(s.x - t.x, s.y - t.y);
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearestSat = satResult.debug;
+        }
+
+        if (satResult.collided) {
+          const nx = satResult.normal.x;
+          const ny = satResult.normal.y;
+
+          // MTV 침투 깊이만큼 위치 보정
+          s.x += nx * (satResult.overlap + 0.5);
+          s.y += ny * (satResult.overlap + 0.5);
+
+          // 법선 벡터 기준 반사 + 진자 타겟에 운동량 전달(Impulse)
+          const dot = s.vx * nx + s.vy * ny;
+          if (dot < 0) {
+            s.vx = (s.vx - 2 * dot * nx) * 0.94;
+            s.vy = (s.vy - 2 * dot * ny) * 0.94;
+          }
+
+          // 로프에 매달린 타겟이라면 충격량만큼 진자 운동으로 밀려남!
+          if (t.rope) {
+            t.vx -= nx * Math.max(3.5, Math.abs(dot) * 0.85);
+            t.vy -= ny * Math.max(3.5, Math.abs(dot) * 0.85);
+          }
+
+          t.hitFlash = 1.0;
+          score += t.points;
+
+          const contactX = s.x - nx * s.r;
+          const contactY = s.y - ny * s.r;
+          const hitType = t.rope ? `진자 타겟 SAT! +${t.points}` : `SAT 충돌! +${t.points}`;
+          registerCollision(s, hitType, t.color, contactX, contactY, satResult.normal);
+
+          // 타겟 위치 재조정
+          if (t.rope) {
+            t.ropeAnchor.x = 340 + Math.random() * 620;
+            t.rope.points[0].x = t.ropeAnchor.x;
+            t.x = t.ropeAnchor.x;
+            t.y = 180 + Math.random() * 80;
+            t.vx = (Math.random() - 0.5) * 6;
+            t.vy = 0;
+          } else {
+            t.x = 360 + Math.random() * (W - 430);
+            t.y = 260 + Math.random() * (WATER_Y - 310);
+          }
+          break;
+        }
+      }
+      satDebugInfo = nearestSat;
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.12;
+    p.life -= 0.03;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 0.85;
+    ft.life -= 0.02;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+  for (let i = hitSnapshots.length - 1; i >= 0; i--) {
+    hitSnapshots[i].life -= 0.008;
+    if (hitSnapshots[i].life <= 0) hitSnapshots.splice(i, 1);
+  }
+
+  updateStats();
+}
+
+// ==========================================
+// 6. 렌더링 루프
+// ==========================================
+function drawSATDebug(debug) {
+  if (!debug || !showSAT) return;
+  const { poly, axis, overlap, proj } = debug;
+
+  ctx.save();
+  const axisLen = 135;
+  const ax1 = poly.x - axis.x * axisLen;
+  const ay1 = poly.y - axis.y * axisLen;
+  const ax2 = poly.x + axis.x * axisLen;
+  const ay2 = poly.y + axis.y * axisLen;
+
+  ctx.beginPath();
+  ctx.moveTo(ax1, ay1);
+  ctx.lineTo(ax2, ay2);
+  ctx.strokeStyle = overlap > 0 ? "rgba(239, 68, 68, 0.8)" : "rgba(253, 224, 71, 0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const drawInterval = (minP, maxP, offsetPerp, color, label) => {
+    const perpX = -axis.y * offsetPerp;
+    const perpY = axis.x * offsetPerp;
+    const p1x = axis.x * minP + perpX;
+    const p1y = axis.y * minP + perpY;
+    const p2x = axis.x * maxP + perpX;
+    const p2y = axis.y * maxP + perpY;
+
+    ctx.beginPath();
+    ctx.moveTo(p1x, p1y);
+    ctx.lineTo(p2x, p2y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = "bold 10px monospace";
+    ctx.fillText(label, (p1x + p2x) / 2 - 14, (p1y + p2y) / 2 - 6);
+  };
+
+  drawInterval(proj.minPoly, proj.maxPoly, 26, "#38bdf8", "POLY");
+  drawInterval(proj.minCircle, proj.maxCircle, 35, "#ef4444", "STONE");
+
+  const statusText = overlap > 0
+    ? `SAT OVERLAP: ${overlap.toFixed(1)}px`
+    : `SAT GAP: ${Math.abs(overlap).toFixed(1)}px`;
+  ctx.fillStyle = overlap > 0 ? "#fca5a5" : "#fde047";
+  ctx.font = "bold 11px monospace";
+  ctx.fillText(statusText, poly.x - 52, poly.y + poly.radius + 26);
+  ctx.restore();
+}
+
+function drawPolygonTarget(t) {
+  const vertices = getWorldVertices(t);
+
+  // 로프 진자 타겟일 경우 천장 앵커 및 조인트 로프 먼저 그리기
+  if (t.rope && t.ropeAnchor) {
+    t.rope.draw(ctx);
+    ctx.save();
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(t.ropeAnchor.x - 16, t.ropeAnchor.y - 8, 32, 8);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(vertices[0].x, vertices[0].y);
+  for (let i = 1; i < vertices.length; i++) {
+    ctx.lineTo(vertices[i].x, vertices[i].y);
+  }
+  ctx.closePath();
+
+  ctx.fillStyle = t.hitFlash > 0 ? "#ffffff" : t.color + "33";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = t.hitFlash > 0 ? "#ffffff" : t.color;
+  ctx.stroke();
+
+  if (showHitbox) {
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < vertices.length; i++) {
+      const v1 = vertices[i];
+      const v2 = vertices[(i + 1) % vertices.length];
+      const mx = (v1.x + v2.x) / 2;
+      const my = (v1.y + v2.y) / 2;
+      const ex = v2.x - v1.x;
+      const ey = v2.y - v1.y;
+      const len = Math.hypot(ex, ey);
+      const nx = -ey / len;
+      const ny = ex / len;
+
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx + nx * 10, my + ny * 10);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`+${t.points}`, t.x, t.y);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 배경 격자
+  ctx.strokeStyle = "rgba(255,255,255,0.03)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // 발사대 조인트 로프 최대 반경 가이드 (로프 연결 중일 때)
+  if (launcherRope && launcherRope.attached && showHitbox) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(LAUNCHER.x, LAUNCHER.y, launcherRope.getTotalRestLength(), -Math.PI * 0.45, Math.PI * 0.25);
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // 수면 영역
+  const waterGrad = ctx.createLinearGradient(0, WATER_Y, 0, H);
+  waterGrad.addColorStop(0, "rgba(2, 132, 199, 0.42)");
+  waterGrad.addColorStop(1, "rgba(3, 105, 161, 0.85)");
+  ctx.fillStyle = waterGrad;
+  ctx.fillRect(0, WATER_Y, W, H - WATER_Y);
+
+  ctx.beginPath();
+  ctx.moveTo(0, WATER_Y);
+  ctx.lineTo(W, WATER_Y);
+  ctx.strokeStyle = showHitbox ? "#ef4444" : "#38bdf8";
+  ctx.lineWidth = showHitbox ? 2.5 : 3;
+  ctx.stroke();
+
+  if (showHitbox) {
+    ctx.fillStyle = "#fca5a5";
+    ctx.font = "bold 11px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("SURFACE HITBOX (Y=445 | 수제비 입사각 <= 46°)", 16, WATER_Y + 18);
+  }
+
+  // 발사대 플랫폼
+  ctx.fillStyle = "#334155";
+  ctx.beginPath();
+  ctx.roundRect(LAUNCHER.x - 45, LAUNCHER.y + 15, 90, WATER_Y - LAUNCHER.y - 15, 8);
+  ctx.fill();
+
+  // 모든 다각형 타겟(진자 + 고정) 그리기
+  for (const rt of ropeTargets) drawPolygonTarget(rt);
+  for (const st of staticTargets) drawPolygonTarget(st);
+
+  // SAT 분리축 디버그 시각화
+  if (satDebugInfo) {
+    drawSATDebug(satDebugInfo);
+  }
+
+  // 충돌 스냅샷 잔상
+  if (showHitbox) {
+    for (const snap of hitSnapshots) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(snap.x, snap.y, snap.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(251, 191, 36, ${snap.life * 0.85})`;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (snap.normal) {
+        ctx.beginPath();
+        ctx.moveTo(snap.x, snap.y);
+        ctx.lineTo(snap.x + snap.normal.x * 28, snap.y + snap.normal.y * 28);
+        ctx.strokeStyle = `rgba(52, 211, 153, ${snap.life})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `rgba(251, 191, 36, ${snap.life})`;
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${snap.label} (R:${snap.r.toFixed(1)})`, snap.x, snap.y - snap.r - 6);
+      ctx.restore();
+    }
+  }
+
+  // 발사대 조인트 로프 그리기
+  if (launcherRope) {
+    launcherRope.draw(ctx);
+  }
+
+  // 드래그 조준선
+  if (isDragging) {
+    const dx = LAUNCHER.x - dragCurrent.x;
+    const dy = LAUNCHER.y - dragCurrent.y;
+    const vx = dx * 0.165;
+    const vy = dy * 0.165;
+
+    ctx.beginPath();
+    ctx.moveTo(LAUNCHER.x, LAUNCHER.y);
+    ctx.lineTo(dragCurrent.x, dragCurrent.y);
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let t = 1; t <= 22; t++) {
+      const px = LAUNCHER.x + vx * t * 1.4;
+      const py = LAUNCHER.y + vy * t * 1.4 + 0.5 * GRAVITY * Math.pow(t * 1.4, 2);
+      if (t === 1) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (showHitbox) {
+      ctx.beginPath();
+      ctx.arc(LAUNCHER.x, LAUNCHER.y, INITIAL_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+      ctx.fill();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // 대기 상태 돌 표시
+  if (!activeStone) {
+    ctx.beginPath();
+    ctx.arc(LAUNCHER.x, LAUNCHER.y, INITIAL_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fill();
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (showHitbox) {
+      ctx.beginPath();
+      ctx.arc(LAUNCHER.x, LAUNCHER.y, INITIAL_RADIUS, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${maxBounces}`, LAUNCHER.x, LAUNCHER.y);
+  }
+
+  // 비행 중인 돌 및 판정 원
+  if (activeStone) {
+    const s = activeStone;
+
+    for (let i = 0; i < s.trail.length; i++) {
+      const tr = s.trail[i];
+      const alpha = (i / s.trail.length) * 0.35;
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fill();
+
+    if (showHitbox) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, INITIAL_RADIUS, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.22)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+      ctx.fill();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + s.r, s.y);
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#fca5a5";
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`R=${s.r.toFixed(1)}px`, s.x + s.r + 6, s.y - 4);
+    } else {
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    const remain = maxBounces - s.bounces;
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `bold ${Math.max(10, Math.floor(s.r * 0.65))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${remain}`, s.x, s.y);
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1.0;
+
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1.0;
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+spawnTargets();
+updateStats();
+loop();
+</script>
+</body>
+</html>
