@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>2.5D 깊이 버퍼(Z-Buffer) & UI 렌더링 플랫포머 데모</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Malgun Gothic', sans-serif; }
+  body { background: #101218; color: #fff; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  
+  /* 상단 컨트롤 패널 */
+  #control-panel {
+    background: #1b1e28; padding: 10px 16px; border-bottom: 2px solid #2e3446;
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; z-index: 20;
+  }
+  .control-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .group-title { font-size: 11px; color: #94a3b8; font-weight: bold; margin-right: 3px; }
+  
+  button {
+    background: #282d3d; color: #cbd5e1; border: 1px solid #3f475e; padding: 5px 9px;
+    border-radius: 4px; cursor: pointer; font-size: 11px; transition: 0.15s;
+  }
+  button:hover { background: #363d52; color: #fff; }
+  button.active { background: #3b82f6; color: #fff; border-color: #60a5fa; font-weight: bold; }
+  button.toggle-on { background: #16a34a; color: #fff; border-color: #4ade80; }
+  button.zmap-active { background: #8b5cf6; color: #fff; border-color: #a78bfa; font-weight: bold; }
+  #btn-download { background: #ea580c; color: #fff; border-color: #fb923c; font-weight: bold; padding: 6px 12px; }
+  #btn-download:hover { background: #f97316; }
+
+  /* 게임 영역 */
+  #game-container { position: relative; flex: 1; display: flex; justify-content: center; align-items: center; background: #090b10; }
+  canvas#gameCanvas { background: #151e30; box-shadow: 0 0 25px rgba(0,0,0,0.85); max-width: 100%; max-height: 100%; cursor: crosshair; }
+  
+  /* 비디제틱 (전통적 HUD) 오버레이 */
+  #non-diegetic-hud {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between; z-index: 10;
+  }
+  .hud-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+  .hud-box { background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.3); padding: 8px 12px; border-radius: 6px; }
+  .bar-bg { width: 160px; height: 12px; background: #1e293b; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .hp-fill { height: 100%; background: #ef4444; transition: width 0.2s; }
+  .exp-fill { height: 100%; background: #a855f7; transition: width 0.2s; }
+  
+  /* 안내 문구 */
+  #instructions {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.8); padding: 5px 14px; border-radius: 12px; font-size: 12px; color: #cbd5e1;
+    border: 1px solid rgba(255,255,255,0.1); pointer-events: none; z-index: 10; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div id="control-panel">
+  <!-- 1. 그래픽 렌더링 방식 -->
+  <div class="control-group">
+    <span class="group-title">렌더링:</span>
+    <button id="btn-vector" class="active" onclick="setRenderMode('vector')">벡터 (매끄러움)</button>
+    <button id="btn-raster" onclick="setRenderMode('raster')">레스터 (픽셀)</button>
+  </div>
+
+  <!-- 2. 깊이 버퍼(Z-Buffer) 옵션 -->
+  <div class="control-group">
+    <span class="group-title">깊이(Z-Buffer):</span>
+    <button id="btn-depth-on" class="active" onclick="setDepthMode(true)">2.5D 깊이감 ON</button>
+    <button id="btn-depth-off" onclick="setDepthMode(false)">평면(2D)</button>
+    <button id="btn-zmap" onclick="toggleZMap()">Z-버퍼 맵 보기</button>
+  </div>
+
+  <!-- 3. UI 표현 유형 -->
+  <div class="control-group">
+    <span class="group-title">UI 유형:</span>
+    <button id="btn-non-diegetic" class="active" onclick="setUIType('non-diegetic')">비디제틱</button>
+    <button id="btn-diegetic" onclick="setUIType('diegetic')">디제틱</button>
+    <button id="btn-spatial" onclick="setUIType('spatial')">공간형</button>
+    <button id="btn-meta" onclick="setUIType('meta')">메타</button>
+  </div>
+
+  <!-- 4. UI 요소 토글 -->
+  <div class="control-group">
+    <span class="group-title">UI 요소:</span>
+    <button class="toggle-on" onclick="toggleElement('hp', this)">체력</button>
+    <button class="toggle-on" onclick="toggleElement('ammo', this)">탄약</button>
+    <button class="toggle-on" onclick="toggleElement('minimap', this)">미니맵</button>
+    <button class="toggle-on" onclick="toggleElement('quest', this)">퀘스트</button>
+    <button class="toggle-on" onclick="toggleElement('score', this)">점수</button>
+    <button class="toggle-on" onclick="toggleElement('gold', this)">골드</button>
+    <button class="toggle-on" onclick="toggleElement('exp', this)">경험치</button>
+    <button class="toggle-on" onclick="toggleElement('fps', this)">FPS</button>
+  </div>
+
+  <button id="btn-download" onclick="downloadHTML()">HTML 다운로드</button>
+</div>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="960" height="540"></canvas>
+  
+  <!-- 비디제틱 전용 HTML HUD -->
+  <div id="non-diegetic-hud">
+    <div class="hud-top">
+      <div style="display: flex; gap: 8px;">
+        <div class="hud-box" id="hud-hp-box">
+          <div style="font-size: 11px; color: #fca5a5;">HP (체력) <span id="hud-hp-text">80/100</span></div>
+          <div class="bar-bg"><div class="hp-fill" id="hud-hp-bar" style="width: 80%;"></div></div>
+        </div>
+        <div class="hud-box" id="hud-exp-box">
+          <div style="font-size: 11px; color: #d8b4fe;">EXP (경험치) <span id="hud-exp-text">45%</span></div>
+          <div class="bar-bg"><div class="exp-fill" id="hud-exp-bar" style="width: 45%;"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-box" id="hud-quest-box" style="text-align: center;">
+        <div style="font-size: 10px; color: #fde047;">[퀘스트 목표]</div>
+        <div style="font-size: 13px; font-weight: bold;" id="hud-quest-text">골드 코인 수집 (0/5)</div>
+      </div>
+
+      <div style="display: flex; gap: 8px; align-items: flex-start;">
+        <div class="hud-box" style="text-align: right;">
+          <div id="hud-score-box" style="font-size: 12px;">점수: <b id="hud-score">0</b></div>
+          <div id="hud-gold-box" style="font-size: 12px; color: #facc15;">골드: <b id="hud-gold">0</b> G</div>
+          <div id="hud-fps-box" style="font-size: 11px; color: #4ade80; margin-top: 3px;">FPS: <span id="hud-fps">60</span> | Z: <span id="hud-z">50</span></div>
+        </div>
+        <div class="hud-box" id="hud-minimap-box" style="padding: 4px;">
+          <div style="font-size: 9px; text-align: center; color: #94a3b8; margin-bottom: 2px;">MINIMAP</div>
+          <canvas id="minimapCanvas" width="120" height="68" style="background: #090d16; display: block;"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-box" id="hud-ammo-box">
+        <div style="font-size: 11px; color: #93c5fd;">AMMO (탄약)</div>
+        <div style="font-size: 16px; font-weight: bold;" id="hud-ammo-text">12 / 12</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="instructions">이동: A/D 또는 방향키 | 점프: W/스페이스 | Z축 깊이 이동: Q/E | 사격: 클릭/F | 피격 테스트: H</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+// 레스터 렌더링용 저해상도 오프스크린 캔버스
+const lowResCanvas = document.createElement('canvas');
+lowResCanvas.width = 320;
+lowResCanvas.height = 180;
+const lowCtx = lowResCanvas.getContext('2d');
+
+// 설정 상태
+let renderMode = 'vector';     // 'vector' | 'raster'
+let depthEnabled = true;       // 2.5D 깊이 버퍼 효과 활성 여부
+let showZMap = false;          // Z-버퍼 그레이스케일 맵 시각화 여부
+let uiType = 'non-diegetic';   // 'non-diegetic' | 'diegetic' | 'spatial' | 'meta'
+
+const uiElements = {
+  hp: true, ammo: true, minimap: true, quest: true,
+  score: true, gold: true, exp: true, fps: true
+};
+
+// 플레이어 상태 (z: 0 = 가장 먼 원경, 50 = 기본 활동 평면, 100 = 가장 가까운 전경)
+const player = {
+  x: 100, y: 300, z: 50,
+  w: 32, h: 48, depth: 20,
+  vx: 0, vy: 0,
+  speed: 5, jumpPower: -12, grounded: false, facing: 1,
+  hp: 80, maxHp: 100, ammo: 12, maxAmmo: 12,
+  score: 0, gold: 0, exp: 45, maxExp: 100
+};
+
+// 다층 깊이 구조 플랫폼 (z값과 두께 depth 보유)
+const platforms = [
+  { x: 0, y: 480, z: 50, w: 960, h: 60, depth: 60, color: '#334155', topColor: '#64748b', sideColor: '#1e293b' },
+  { x: 160, y: 370, z: 50, w: 190, h: 20, depth: 36, color: '#3b526b', topColor: '#7593b3', sideColor: '#253547' },
+  { x: 430, y: 290, z: 50, w: 210, h: 20, depth: 36, color: '#3b526b', topColor: '#7593b3', sideColor: '#253547' },
+  { x: 690, y: 210, z: 50, w: 190, h: 20, depth: 36, color: '#3b526b', topColor: '#7593b3', sideColor: '#253547' },
+  { x: 90, y: 200, z: 50, w: 160, h: 20, depth: 36, color: '#3b526b', topColor: '#7593b3', sideColor: '#253547' }
+];
+
+// 배경 원경 기둥 (z: 15 ~ 25, 플레이어보다 뒤에 위치)
+const bgPillars = [
+  { x: 120, y: 80, z: 15, w: 65, h: 400, depth: 30 },
+  { x: 460, y: 50, z: 20, w: 80, h: 430, depth: 35 },
+  { x: 800, y: 90, z: 12, w: 60, h: 390, depth: 25 }
+];
+
+// 전경 구조물 (z: 82 ~ 88, 플레이어가 앞으로 나오면(Q키) 가려지고 뒤로 가면(E키) 앞을 지나감)
+const fgStructures = [
+  { x: 355, y: 350, z: 85, w: 55, h: 130, depth: 25 },
+  { x: 645, y: 310, z: 82, w: 50, h: 170, depth: 25 }
+];
+
+let coins = [
+  { x: 250, y: 330, z: 50, r: 10, collected: false },
+  { x: 530, y: 250, z: 50, r: 10, collected: false },
+  { x: 780, y: 170, z: 50, r: 10, collected: false },
+  { x: 160, y: 160, z: 50, r: 10, collected: false },
+  { x: 850, y: 440, z: 50, r: 10, collected: false }
+];
+
+let bullets = [];
+const keys = {};
+let lastTime = performance.now();
+let fps = 60;
+
+// 입력 이벤트
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyF') shoot();
+  if (e.code === 'KeyH') {
+    player.hp = player.hp > 25 ? 20 : 85;
+  }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+canvas.addEventListener('mousedown', shoot);
+
+function shoot() {
+  if (player.ammo > 0) {
+    player.ammo--;
+    bullets.push({
+      x: player.facing === 1 ? player.x + player.w : player.x,
+      y: player.y + 20,
+      z: player.z,
+      vx: player.facing * 12
+    });
+  } else {
+    player.ammo = player.maxAmmo;
+  }
+}
+
+// UI 컨트롤 함수
+function setRenderMode(mode) {
+  renderMode = mode;
+  document.getElementById('btn-vector').classList.toggle('active', mode === 'vector');
+  document.getElementById('btn-raster').classList.toggle('active', mode === 'raster');
+}
+
+function setDepthMode(enabled) {
+  depthEnabled = enabled;
+  document.getElementById('btn-depth-on').classList.toggle('active', enabled);
+  document.getElementById('btn-depth-off').classList.toggle('active', !enabled);
+}
+
+function toggleZMap() {
+  showZMap = !showZMap;
+  document.getElementById('btn-zmap').classList.toggle('zmap-active', showZMap);
+}
+
+function setUIType(type) {
+  uiType = type;
+  ['non-diegetic', 'diegetic', 'spatial', 'meta'].forEach(t => {
+    document.getElementById('btn-' + t).classList.toggle('active', t === type);
+  });
+  document.getElementById('non-diegetic-hud').style.display = (type === 'non-diegetic') ? 'flex' : 'none';
+}
+
+function toggleElement(key, btn) {
+  uiElements[key] = !uiElements[key];
+  btn.classList.toggle('toggle-on', uiElements[key]);
+  const map = {
+    hp: 'hud-hp-box', ammo: 'hud-ammo-box', minimap: 'hud-minimap-box',
+    quest: 'hud-quest-box', score: 'hud-score-box', gold: 'hud-gold-box',
+    exp: 'hud-exp-box', fps: 'hud-fps-box'
+  };
+  const el = document.getElementById(map[key]);
+  if (el) el.style.display = uiElements[key] ? 'block' : 'none';
+}
+
+// 원근 투영 및 깊이 계산 유틸리티
+function getPerspective(z) {
+  if (!depthEnabled) return { scale: 1, offsetX: 0, offsetY: 0, brightness: 1 };
+  const dz = z - 50; // 기준 평면 Z = 50
+  const perspScale = 1 + dz * 0.0032;
+  const offsetX = -dz * 0.45;
+  const offsetY = dz * 0.35;
+  const brightness = Math.max(0.45, Math.min(1.2, 0.75 + (z / 100) * 0.45));
+  return { scale: perspScale, offsetX, offsetY, brightness };
+}
+
+// Z값을 Z-버퍼 그레이스케일 색상으로 변환 (가까울수록 밝음)
+function getZBufferGray(z) {
+  const val = Math.max(20, Math.min(245, Math.round((z / 100) * 235)));
+  return `rgb(${val}, ${val}, ${val})`;
+}
+
+// 색상에 깊이 명암 적용
+function shadeColor(hex, factor) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  let r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
+  let g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
+  let b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+// 2.5D 입체 박스(직육면체) 그리기
+function drawBox25D(tCtx, s, x, y, z, w, h, depth, frontCol, topCol, sideCol) {
+  const p = getPerspective(z);
+  const dx = (x + p.offsetX) * s;
+  const dy = (y + p.offsetY) * s;
+  const dw = w * p.scale * s;
+  const dh = h * p.scale * s;
+
+  if (showZMap) {
+    const zGray = getZBufferGray(z);
+    const zTopGray = getZBufferGray(Math.max(0, z - depth * 0.4));
+    if (depthEnabled && depth > 0) {
+      const extrudeX = depth * 0.42 * s;
+      const extrudeY = -depth * 0.32 * s;
+      tCtx.fillStyle = zTopGray;
+      tCtx.beginPath();
+      tCtx.moveTo(dx, dy);
+      tCtx.lineTo(dx + extrudeX, dy + extrudeY);
+      tCtx.lineTo(dx + dw + extrudeX, dy + extrudeY);
+      tCtx.lineTo(dx + dw, dy);
+      tCtx.closePath();
+      tCtx.fill();
+
+      tCtx.beginPath();
+      tCtx.moveTo(dx + dw, dy);
+      tCtx.lineTo(dx + dw + extrudeX, dy + extrudeY);
+      tCtx.lineTo(dx + dw + extrudeX, dy + dh + extrudeY);
+      tCtx.lineTo(dx + dw, dy + dh);
+      tCtx.closePath();
+      tCtx.fill();
+    }
+    tCtx.fillStyle = zGray;
+    tCtx.fillRect(dx, dy, dw, dh);
+    return;
+  }
+
+  if (depthEnabled && depth > 0) {
+    const extrudeX = depth * 0.42 * s;
+    const extrudeY = -depth * 0.32 * s;
+
+    // 윗면
+    tCtx.fillStyle = shadeColor(topCol, p.brightness);
+    tCtx.beginPath();
+    tCtx.moveTo(dx, dy);
+    tCtx.lineTo(dx + extrudeX, dy + extrudeY);
+    tCtx.lineTo(dx + dw + extrudeX, dy + extrudeY);
+    tCtx.lineTo(dx + dw, dy);
+    tCtx.closePath();
+    tCtx.fill();
+
+    // 우측 옆면
+    tCtx.fillStyle = shadeColor(sideCol, p.brightness);
+    tCtx.beginPath();
+    tCtx.moveTo(dx + dw, dy);
+    tCtx.lineTo(dx + dw + extrudeX, dy + extrudeY);
+    tCtx.lineTo(dx + dw + extrudeX, dy + dh + extrudeY);
+    tCtx.lineTo(dx + dw, dy + dh);
+    tCtx.closePath();
+    tCtx.fill();
+  }
+
+  // 앞면
+  tCtx.fillStyle = shadeColor(frontCol, p.brightness);
+  tCtx.fillRect(dx, dy, dw, dh);
+}
+
+// 물리 및 게임 로직 업데이트
+function update() {
+  if (keys['KeyA'] || keys['ArrowLeft']) { player.vx = -player.speed; player.facing = -1; }
+  else if (keys['KeyD'] || keys['ArrowRight']) { player.vx = player.speed; player.facing = 1; }
+  else { player.vx = 0; }
+
+  // Z축 깊이 레이어 이동 (Q: 앞으로 / E: 뒤로)
+  if (keys['KeyQ']) player.z = Math.min(92, player.z + 1.2);
+  if (keys['KeyE']) player.z = Math.max(10, player.z - 1.2);
+
+  if ((keys['KeyW'] || keys['ArrowUp'] || keys['Space']) && player.grounded) {
+    player.vy = player.jumpPower;
+    player.grounded = false;
+  }
+
+  player.vy += 0.6;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+
+  // 플랫폼 충돌
+  player.grounded = false;
+  platforms.forEach(p => {
+    if (player.x < p.x + p.w && player.x + player.w > p.x &&
+        player.y + player.h >= p.y && player.y + player.h <= p.y + p.h + player.vy && player.vy >= 0) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    }
+  });
+
+  // 코인 수집
+  coins.forEach(c => {
+    if (!c.collected) {
+      const dx = (player.x + player.w / 2) - c.x;
+      const dy = (player.y + player.h / 2) - c.y;
+      if (Math.hypot(dx, dy) < c.r + 22) {
+        c.collected = true;
+        player.gold += 10;
+        player.score += 100;
+        player.exp = Math.min(player.maxExp, player.exp + 15);
+      }
+    }
+  });
+
+  if (coins.every(c => c.collected)) {
+    coins.forEach(c => c.collected = false);
+  }
+
+  bullets.forEach((b, i) => {
+    b.x += b.vx;
+    if (b.x < 0 || b.x > canvas.width) bullets.splice(i, 1);
+  });
+}
+
+// 깊이 버퍼(Z-Buffer) 기반 씬 렌더링
+function renderScene(targetCtx, s) {
+  const w = canvas.width * s;
+  const h = canvas.height * s;
+
+  // 배경 클리어
+  targetCtx.fillStyle = showZMap ? '#080808' : '#111827';
+  targetCtx.fillRect(0, 0, w, h);
+
+  // 원경 깊이 그리드 (입체 공간감 보조)
+  if (depthEnabled && !showZMap) {
+    targetCtx.strokeStyle = 'rgba(56, 189, 248, 0.07)';
+    targetCtx.lineWidth = 1 * s;
+    for (let gx = 0; gx <= canvas.width; gx += 120) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(gx * s, 0);
+      targetCtx.lineTo((gx - 35) * s, h);
+      targetCtx.stroke();
+    }
+  }
+
+  // 1. 깊이 버퍼 큐(Z-Buffer Render Queue) 구성
+  const zBufferQueue = [];
+
+  // 원경 기둥 등록
+  bgPillars.forEach(pil => {
+    zBufferQueue.push({
+      z: pil.z,
+      draw: () => drawBox25D(targetCtx, s, pil.x, pil.y, pil.z, pil.w, pil.h, pil.depth, '#1e293b', '#334155', '#0f172a')
+    });
+  });
+
+  // 디제틱 배경 전광판 등록 (Z = 28)
+  if (uiType === 'diegetic' && !showZMap) {
+    zBufferQueue.push({
+      z: 28,
+      draw: () => {
+        const p = getPerspective(28);
+        const bx = (330 + p.offsetX) * s;
+        const by = (55 + p.offsetY) * s;
+        const bw = 300 * p.scale * s;
+        const bh = 95 * p.scale * s;
+
+        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        targetCtx.fillRect(bx, by, bw, bh);
+        targetCtx.strokeStyle = '#38bdf8';
+        targetCtx.lineWidth = 2 * s;
+        targetCtx.strokeRect(bx, by, bw, bh);
+
+        targetCtx.fillStyle = '#38bdf8';
+        targetCtx.font = `bold ${Math.max(8, 12 * p.scale * s)}px sans-serif`;
+        let lineY = by + 22 * p.scale * s;
+        if (uiElements.quest) {
+          const collected = coins.filter(c => c.collected).length;
+          targetCtx.fillText(`[전광판 목표] 코인 수집: ${collected}/5`, bx + 14 * s, lineY);
+          lineY += 20 * p.scale * s;
+        }
+        if (uiElements.score || uiElements.gold) {
+          targetCtx.fillText(`점수: ${player.score} | 골드: ${player.gold}G`, bx + 14 * s, lineY);
+          lineY += 20 * p.scale * s;
+        }
+        if (uiElements.fps) {
+          targetCtx.fillStyle = '#4ade80';
+          targetCtx.fillText(`시스템 클럭: ${fps} FPS | 깊이 Z: ${Math.round(player.z)}`, bx + 14 * s, lineY);
+        }
+
+        // 디제틱 벽면 홀로그램 미니맵
+        if (uiElements.minimap) {
+          const mx = (710 + p.offsetX) * s;
+          const my = (340 + p.offsetY) * s;
+          const mw = 140 * p.scale * s;
+          const mh = 80 * p.scale * s;
+          targetCtx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+          targetCtx.fillRect(mx, my, mw, mh);
+          targetCtx.strokeStyle = '#10b981';
+          targetCtx.strokeRect(mx, my, mw, mh);
+          targetCtx.fillStyle = '#fff';
+          targetCtx.fillRect(mx + (player.x / canvas.width) * mw, my + (player.y / canvas.height) * mh, 4 * s, 4 * s);
+        }
+      }
+    });
+  }
+
+  // 플랫폼 등록
+  platforms.forEach(plat => {
+    zBufferQueue.push({
+      z: plat.z,
+      draw: () => drawBox25D(targetCtx, s, plat.x, plat.y, plat.z, plat.w, plat.h, plat.depth, plat.color, plat.topColor, plat.sideColor)
+    });
+  });
+
+  // 코인 등록
+  coins.forEach(c => {
+    if (!c.collected) {
+      zBufferQueue.push({
+        z: c.z + 2,
+        draw: () => {
+          const p = getPerspective(c.z);
+          const cx = (c.x + p.offsetX) * s;
+          const cy = (c.y + p.offsetY) * s;
+          const cr = c.r * p.scale * s;
+
+          if (showZMap) {
+            targetCtx.fillStyle = getZBufferGray(c.z + 5);
+            targetCtx.beginPath();
+            targetCtx.arc(cx, cy, cr, 0, Math.PI * 2);
+            targetCtx.fill();
+            return;
+          }
+
+          // 입체 코인 두께
+          if (depthEnabled) {
+            targetCtx.fillStyle = '#b45309';
+            targetCtx.beginPath();
+            targetCtx.arc(cx + 3 * s, cy - 2 * s, cr, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+          targetCtx.fillStyle = '#facc15';
+          targetCtx.beginPath();
+          targetCtx.arc(cx, cy, cr, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      });
+    }
+  });
+
+  // 플레이어 캐릭터 및 부착 UI 등록
+  zBufferQueue.push({
+    z: player.z,
+    draw: () => {
+      const p = getPerspective(player.z);
+      const px = (player.x + p.offsetX) * s;
+      const py = (player.y + p.offsetY) * s;
+      const pw = player.w * p.scale * s;
+      const ph = player.h * p.scale * s;
+
+      // 바닥 그림자 투영 (깊이감 강조)
+      if (depthEnabled && !showZMap) {
+        targetCtx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        targetCtx.beginPath();
+        targetCtx.ellipse(px + pw / 2 + 4 * s, py + ph, pw * 0.65, 5 * p.scale * s, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+
+      // 플레이어 2.5D 몸체
+      drawBox25D(targetCtx, s, player.x, player.y, player.z, player.w, player.h, player.depth, '#e0f2fe', '#ffffff', '#7dd3fc');
+
+      if (!showZMap) {
+        // 눈
+        targetCtx.fillStyle = '#0f172a';
+        const eyeOffsetX = player.facing === 1 ? 20 : 6;
+        targetCtx.fillRect(px + eyeOffsetX * p.scale * s, py + 10 * p.scale * s, 6 * p.scale * s, 6 * p.scale * s);
+
+        // 무기 (2.5D 총기)
+        const gunX = player.facing === 1 ? player.x + 24 : player.x - 12;
+        drawBox25D(targetCtx, s, gunX, player.y + 22, player.z + 2, 20, 8, 8, '#94a3b8', '#cbd5e1', '#475569');
+
+        // 디제틱: 총기 위 잔탄 바 & 등 뒤 체력/경험치 팩
+        if (uiType === 'diegetic') {
+          const gp = getPerspective(player.z + 2);
+          const gx = (gunX + gp.offsetX) * s;
+          const gy = (player.y + 18 + gp.offsetY) * s;
+          if (uiElements.ammo) {
+            targetCtx.fillStyle = player.ammo > 3 ? '#38bdf8' : '#ef4444';
+            targetCtx.fillRect(gx, gy, 20 * (player.ammo / player.maxAmmo) * gp.scale * s, 3 * s);
+          }
+          const packX = player.facing === 1 ? player.x - 7 : player.x + player.w + 1;
+          const packPx = (packX + p.offsetX) * s;
+          if (uiElements.hp) {
+            const hpH = 30 * (player.hp / player.maxHp) * p.scale * s;
+            targetCtx.fillStyle = '#ef4444';
+            targetCtx.fillRect(packPx, py + (10 * p.scale * s) + (30 * p.scale * s - hpH), 5 * p.scale * s, hpH);
+          }
+          if (uiElements.exp) {
+            const expH = 30 * (player.exp / player.maxExp) * p.scale * s;
+            targetCtx.fillStyle = '#a855f7';
+            targetCtx.fillRect(packPx - (4 * player.facing * p.scale * s), py + (10 * p.scale * s) + (30 * p.scale * s - expH), 3 * p.scale * s, expH);
+          }
+        }
+
+        // 공간형 UI (플레이어 Z 깊이에 연동된 원근 스케일 적용)
+        if (uiType === 'spatial') {
+          let offsetY = -12 * p.scale;
+          if (uiElements.hp) {
+            targetCtx.fillStyle = '#1e293b';
+            targetCtx.fillRect(px - 8 * p.scale * s, py + offsetY * s, 48 * p.scale * s, 5 * p.scale * s);
+            targetCtx.fillStyle = '#ef4444';
+            targetCtx.fillRect(px - 8 * p.scale * s, py + offsetY * s, 48 * (player.hp / player.maxHp) * p.scale * s, 5 * p.scale * s);
+            offsetY -= 8 * p.scale;
+          }
+          if (uiElements.exp) {
+            targetCtx.fillStyle = '#1e293b';
+            targetCtx.fillRect(px - 8 * p.scale * s, py + offsetY * s, 48 * p.scale * s, 3 * p.scale * s);
+            targetCtx.fillStyle = '#c084fc';
+            targetCtx.fillRect(px - 8 * p.scale * s, py + offsetY * s, 48 * (player.exp / player.maxExp) * p.scale * s, 3 * p.scale * s);
+            offsetY -= 10 * p.scale;
+          }
+          targetCtx.font = `bold ${Math.max(8, 11 * p.scale * s)}px sans-serif`;
+          if (uiElements.ammo) {
+            targetCtx.fillStyle = '#93c5fd';
+            targetCtx.fillText(`탄약: ${player.ammo}`, px - 10 * p.scale * s, py + offsetY * s);
+            offsetY -= 14 * p.scale;
+          }
+          if (uiElements.gold || uiElements.score) {
+            targetCtx.fillStyle = '#fde047';
+            targetCtx.fillText(`${uiElements.gold ? player.gold + 'G ' : ''}${uiElements.score ? player.score + 'pt' : ''}`, px - 14 * p.scale * s, py + offsetY * s);
+          }
+          if (uiElements.quest) {
+            const targetCoin = coins.find(c => !c.collected);
+            if (targetCoin) {
+              const angle = Math.atan2(targetCoin.y - player.y, targetCoin.x - player.x);
+              const guideX = px + pw / 2 + Math.cos(angle) * 45 * p.scale * s;
+              const guideY = py + ph / 2 + Math.sin(angle) * 45 * p.scale * s;
+              targetCtx.fillStyle = '#fbbf24';
+              targetCtx.beginPath();
+              targetCtx.arc(guideX, guideY, 5 * p.scale * s, 0, Math.PI * 2);
+              targetCtx.fill();
+            }
+          }
+          if (uiElements.minimap) {
+            targetCtx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
+            targetCtx.lineWidth = 1.5 * s;
+            targetCtx.beginPath();
+            targetCtx.ellipse(px + pw / 2, py + ph, 42 * p.scale * s, 11 * p.scale * s, 0, 0, Math.PI * 2);
+            targetCtx.stroke();
+          }
+          if (uiElements.fps) {
+            targetCtx.fillStyle = '#86efac';
+            targetCtx.fillText(`${fps} FPS | Z:${Math.round(player.z)}`, px - 14 * p.scale * s, py + ph + 18 * p.scale * s);
+          }
+        }
+      }
+    }
+  });
+
+  // 총알 등록
+  bullets.forEach(b => {
+    zBufferQueue.push({
+      z: b.z + 1,
+      draw: () => drawBox25D(targetCtx, s, b.x, b.y, b.z, 12, 4, 4, '#fbbf24', '#fef08a', '#d97706')
+    });
+  });
+
+  // 전경 구조물 등록 (Z = 82 ~ 85)
+  fgStructures.forEach(fg => {
+    zBufferQueue.push({
+      z: fg.z,
+      draw: () => drawBox25D(targetCtx, s, fg.x, fg.y, fg.z, fg.w, fg.h, fg.depth, '#0f172a', '#1e293b', '#020617')
+    });
+  });
+
+  // 2. 깊이 버퍼 정렬 (Painter's Algorithm / Z-Sort: 먼 Z부터 가까운 Z 순으로 정렬)
+  zBufferQueue.sort((a, b) => a.z - b.z);
+
+  // 3. 정렬된 순서대로 렌더링 실행
+  for (let i = 0; i < zBufferQueue.length; i++) {
+    zBufferQueue[i].draw();
+  }
+
+  // 4. 메타 UI (가장 최상위 화면 효과 레이어)
+  if (uiType === 'meta' && !showZMap) {
+    if (uiElements.hp && player.hp < 50) {
+      const alpha = (50 - player.hp) / 60;
+      const grad = targetCtx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.6);
+      grad.addColorStop(0, 'rgba(220, 38, 38, 0)');
+      grad.addColorStop(1, `rgba(220, 38, 38, ${alpha})`);
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(0, 0, w, h);
+    }
+    if (uiElements.exp) {
+      targetCtx.fillStyle = 'rgba(192, 132, 252, 0.4)';
+      targetCtx.fillRect(0, h - 8 * s, w * (player.exp / player.maxExp), 8 * s);
+    }
+    if (uiElements.gold || uiElements.score) {
+      targetCtx.strokeStyle = `rgba(250, 204, 21, ${Math.min(0.8, (player.gold % 50) / 50 + 0.15)})`;
+      targetCtx.lineWidth = 6 * s;
+      targetCtx.strokeRect(0, 0, w, h);
+    }
+    if (uiElements.ammo && player.ammo <= 3) {
+      targetCtx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+      targetCtx.font = `bold ${Math.max(10, 14 * s)}px sans-serif`;
+      targetCtx.fillText('! RELOAD !', (player.x - 10) * s, (player.y - 20) * s);
+    }
+    if (uiElements.quest) {
+      const targetCoin = coins.find(c => !c.collected);
+      if (targetCoin) {
+        targetCtx.fillStyle = 'rgba(253, 224, 71, 0.12)';
+        targetCtx.fillRect((targetCoin.x - 15) * s, 0, 30 * s, h);
+      }
+    }
+    if (uiElements.fps && fps < 40) {
+      targetCtx.fillStyle = 'rgba(255,255,255,0.12)';
+      targetCtx.fillRect(0, Math.random() * h, w, 2 * s);
+    }
+  }
+
+  // Z-버퍼 맵 범례 표시
+  if (showZMap) {
+    targetCtx.fillStyle = 'rgba(0,0,0,0.75)';
+    targetCtx.fillRect(12 * s, h - 38 * s, 340 * s, 26 * s);
+    targetCtx.fillStyle = '#fff';
+    targetCtx.font = `${Math.max(9, 12 * s)}px sans-serif`;
+    targetCtx.fillText('Z-Buffer 깊이 시각화: 어두움(원경 Z=0) ↔ 밝음(전경 Z=100)', 20 * s, h - 20 * s);
+  }
+}
+
+// 비디제틱 HTML HUD 업데이트
+function updateNonDiegeticHUD() {
+  if (uiType !== 'non-diegetic') return;
+  document.getElementById('hud-hp-text').innerText = `${player.hp}/${player.maxHp}`;
+  document.getElementById('hud-hp-bar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+  document.getElementById('hud-exp-text').innerText = `${player.exp}%`;
+  document.getElementById('hud-exp-bar').style.width = `${player.exp}%`;
+  document.getElementById('hud-ammo-text').innerText = `${player.ammo} / ${player.maxAmmo}`;
+  document.getElementById('hud-score').innerText = player.score;
+  document.getElementById('hud-gold').innerText = player.gold;
+  document.getElementById('hud-fps').innerText = fps;
+  document.getElementById('hud-z').innerText = Math.round(player.z);
+
+  const collected = coins.filter(c => c.collected).length;
+  document.getElementById('hud-quest-text').innerText = `골드 코인 수집 (${collected}/5)`;
+
+  if (uiElements.minimap) {
+    miniCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
+    const sx = miniCanvas.width / canvas.width;
+    const sy = miniCanvas.height / canvas.height;
+    miniCtx.fillStyle = '#475569';
+    platforms.forEach(p => miniCtx.fillRect(p.x * sx, p.y * sy, p.w * sx, p.h * sy));
+    miniCtx.fillStyle = '#facc15';
+    coins.forEach(c => { if (!c.collected) miniCtx.fillRect(c.x * sx - 1, c.y * sy - 1, 3, 3); });
+    miniCtx.fillStyle = '#ef4444';
+    miniCtx.fillRect(player.x * sx - 2, player.y * sy - 2, 4, 4);
+  }
+}
+
+// 메인 애니메이션 루프
+function loop(now) {
+  const delta = now - lastTime;
+  lastTime = now;
+  fps = Math.round(1000 / (delta || 16.6));
+
+  update();
+
+  if (renderMode === 'vector') {
+    ctx.imageSmoothingEnabled = true;
+    renderScene(ctx, 1);
+  } else {
+    lowCtx.imageSmoothingEnabled = false;
+    renderScene(lowCtx, 1 / 3);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(lowResCanvas, 0, 0, canvas.width, canvas.height);
+  }
+
+  updateNonDiegeticHUD();
+  requestAnimationFrame(loop);
+}
+
+// HTML 파일 다운로드
+function downloadHTML() {
+  const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'platformer_zbuffer_demo.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

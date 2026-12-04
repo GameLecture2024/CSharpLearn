@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>피카츄 벡터 아케이드 게임 & HUD UI</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body {
+    background-color: #0b0e17;
+    color: #f8fafc;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+  #game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD Overlay */
+  .hud-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .hud-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .panel {
+    background: rgba(15, 23, 42, 0.82);
+    border: 1.5px solid rgba(250, 204, 21, 0.35);
+    border-radius: 12px;
+    padding: 12px 16px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* Top Left: Player Status (HP, EXP, Portrait) */
+  .status-panel {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 310px;
+  }
+  .avatar-box {
+    width: 58px;
+    height: 58px;
+    border-radius: 10px;
+    background: radial-gradient(circle at 30% 30%, #334155, #0f172a);
+    border: 2px solid #facc15;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+  .avatar-box svg {
+    width: 100%;
+    height: 100%;
+  }
+  .bars-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .player-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .lvl-badge {
+    background: #facc15;
+    color: #0f172a;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #cbd5e1;
+    font-weight: 600;
+  }
+  .bar-track {
+    width: 100%;
+    height: 10px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.2s ease;
+    border-radius: 999px;
+  }
+  .hp-fill {
+    background: linear-gradient(90deg, #ef4444, #22c55e);
+    width: 100%;
+  }
+  .exp-fill {
+    background: linear-gradient(90deg, #3b82f6, #38bdf8);
+    width: 35%;
+  }
+
+  /* Top Center: Score & Gold & FPS */
+  .top-center-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .economy-panel {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 22px;
+  }
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stat-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .stat-meta {
+    display: flex;
+    flex-direction: column;
+  }
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    letter-spacing: 0.8px;
+  }
+  .stat-value {
+    font-size: 17px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-val { color: #f8fafc; }
+  .gold-val { color: #fbbf24; }
+  .fps-pill {
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #4ade80;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Top Right: Quest Objective */
+  .quest-panel {
+    width: 270px;
+    border-color: rgba(56, 189, 248, 0.4);
+  }
+  .quest-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #38bdf8;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .quest-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .quest-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #e2e8f0;
+    padding: 4px 6px;
+    background: rgba(30, 41, 59, 0.55);
+    border-radius: 6px;
+  }
+  .quest-item.done {
+    color: #4ade80;
+    text-decoration: line-through;
+    opacity: 0.8;
+  }
+  .quest-count {
+    font-weight: 700;
+    color: #facc15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom Left: Minimap */
+  .minimap-panel {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .minimap-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+  }
+  canvas#minimapCanvas {
+    width: 165px;
+    height: 165px;
+    border-radius: 8px;
+    background: #090d16;
+    border: 1px solid rgba(250, 204, 21, 0.3);
+    display: block;
+  }
+
+  /* Bottom Center: Controls Help */
+  .controls-hint {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 12px;
+    color: #cbd5e1;
+    display: flex;
+    gap: 14px;
+  }
+  .key-cap {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-weight: 700;
+    color: #facc15;
+    font-size: 11px;
+  }
+
+  /* Bottom Right: Ammo / Electric Charge */
+  .ammo-panel {
+    min-width: 230px;
+    text-align: right;
+  }
+  .ammo-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: #facc15;
+    letter-spacing: 0.6px;
+    margin-bottom: 4px;
+  }
+  .ammo-digits {
+    font-size: 26px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: #fef08a;
+    line-height: 1.1;
+  }
+  .ammo-digits span {
+    font-size: 14px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+  .ammo-cells {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .ammo-cell {
+    width: 14px;
+    height: 18px;
+    border-radius: 3px;
+    background: #facc15;
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.6);
+    transition: all 0.15s ease;
+  }
+  .ammo-cell.empty {
+    background: #1e293b;
+    box-shadow: none;
+    border: 1px solid #334155;
+  }
+  .reload-msg {
+    font-size: 11px;
+    color: #f87171;
+    font-weight: 700;
+    margin-top: 4px;
+    height: 14px;
+  }
+
+  /* Hidden SVG template source for vector rendering onto Canvas */
+  #svg-assets {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+
+<div id="svg-assets">
+  <!-- 생성된 이미지를 정밀 분석하여 변환한 순수 벡터 SVG (49x48 viewBox) -->
+  <svg id="pikachu-vector" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 49 48" shape-rendering="crispEdges">
+    <path fill="#050505" d="M28,0h3v1h-3z M28,1h1v1h-1z M31,1h1v1h-1z M14,2h6v1h-6z M28,2h1v1h-1z M32,2h1v1h-1z M14,3h1v1h-1z M19,3h4v1h-4z M28,3h1v1h-1z M33,3h2v1h-2z M15,4h1v1h-1z M23,4h2v1h-2z M28,4h2v1h-2z M35,4h1v1h-1z M15,5h2v1h-2z M25,5h2v1h-2z M29,5h1v1h-1z M36,5h1v1h-1z M16,6h2v1h-2z M27,6h1v1h-1z M30,6h1v1h-1z M37,6h1v1h-1z M17,7h2v1h-2z M28,7h11v1h-11z M0,8h3v1h-3z M18,8h2v1h-2z M30,8h2v1h-2z M39,8h2v1h-2z M0,9h1v1h-1z M3,9h1v1h-1z M19,9h2v1h-2z M41,9h1v1h-1z M0,10h1v1h-1z M5,10h1v1h-1z M21,10h1v1h-1z M42,10h1v1h-1z M0,11h1v1h-1z M6,11h2v1h-2z M22,11h2v1h-2z M43,11h1v1h-1z M0,12h1v1h-1z M8,12h1v1h-1z M24,12h2v1h-2z M44,12h1v1h-1z M0,13h1v1h-1z M9,13h1v1h-1z M24,13h1v1h-1z M44,13h1v1h-1z M0,14h1v1h-1z M10,14h1v1h-1z M23,14h1v1h-1z M45,14h1v1h-1z M0,15h1v1h-1z M11,15h2v1h-2z M22,15h1v1h-1z M36,15h2v1h-2z M45,15h1v1h-1z M0,16h1v1h-1z M13,16h1v1h-1z M22,16h1v1h-1z M35,16h2v1h-2z M38,16h1v1h-1z M45,16h1v1h-1z M0,17h1v1h-1z M14,17h1v1h-1z M22,17h1v1h-1z M35,17h4v1h-4z M45,17h2v1h-2z M0,18h1v1h-1z M15,18h1v1h-1z M21,18h1v1h-1z M38,18h1v1h-1z M46,18h1v1h-1z M0,19h2v1h-2z M15,19h1v1h-1z M21,19h1v1h-1z M44,19h1v1h-1z M47,19h2v1h-2z M2,20h2v1h-2z M15,20h1v1h-1z M20,20h1v1h-1z M48,20h1v1h-1z M4,21h2v1h-2z M14,21h1v1h-1z M20,21h1v1h-1z M48,21h1v1h-1z M6,22h2v1h-2z M13,22h1v1h-1z M19,22h1v1h-1z M40,22h1v1h-1z M43,22h2v1h-2z M48,22h1v1h-1z M7,23h1v1h-1z M12,23h1v1h-1z M19,23h1v1h-1z M41,23h2v1h-2z M47,23h1v1h-1z M6,24h1v1h-1z M11,24h1v1h-1z M18,24h1v1h-1z M46,24h1v1h-1z M5,25h1v1h-1z M11,25h1v1h-1z M18,25h1v1h-1z M46,25h1v1h-1z M4,26h1v1h-1z M10,26h1v1h-1z M17,26h1v1h-1z M45,26h1v1h-1z M4,27h1v1h-1z M11,27h1v1h-1z M17,27h1v1h-1z M44,27h1v1h-1z M4,28h2v1h-2z M12,28h1v1h-1z M17,28h1v1h-1z M43,28h1v1h-1z M6,29h1v1h-1z M13,29h2v1h-2z M16,29h1v1h-1z M44,29h1v1h-1z M7,30h2v1h-2z M14,30h1v1h-1z M16,30h1v1h-1z M34,30h1v1h-1z M44,30h1v1h-1z M9,31h1v1h-1z M13,31h1v1h-1z M15,31h1v1h-1z M34,31h1v1h-1z M45,31h1v1h-1z M9,32h1v1h-1z M12,32h1v1h-1z M15,32h1v1h-1z M35,32h1v1h-1z M45,32h1v1h-1z M8,33h1v1h-1z M12,33h4v1h-4z M28,33h1v1h-1z M35,33h1v1h-1z M41,33h1v1h-1z M45,33h1v1h-1z M7,34h1v1h-1z M14,34h2v1h-2z M29,34h1v1h-1z M36,34h1v1h-1z M41,34h1v1h-1z M45,34h1v1h-1z M7,35h2v1h-2z M15,35h1v1h-1z M30,35h1v1h-1z M36,35h1v1h-1z M41,35h1v1h-1z M45,35h1v1h-1z M9,36h2v1h-2z M15,36h1v1h-1z M31,36h1v1h-1z M35,36h1v1h-1z M42,36h1v1h-1z M44,36h1v1h-1z M11,37h2v1h-2z M15,37h1v1h-1z M32,37h3v1h-3z M42,37h2v1h-2z M13,38h3v1h-3z M43,38h1v1h-1z M15,39h1v1h-1z M43,39h1v1h-1z M15,40h2v1h-2z M43,40h1v1h-1z M16,41h1v1h-1z M43,41h1v1h-1z M16,42h2v1h-2z M42,42h1v1h-1z M17,43h2v1h-2z M41,43h2v1h-2z M18,44h2v1h-2z M29,44h7v1h-7z M39,44h3v1h-3z M20,45h2v1h-2z M28,45h2v1h-2z M33,45h1v1h-1z M42,45h1v1h-1z M20,46h1v1h-1z M29,46h1v1h-1z M34,46h1v1h-1z M43,46h1v1h-1z M21,47h9v1h-9z M35,47h9v1h-9z"/>
+      <path fill="#fdd809" d="M22,4h1v1h-1z M20,5h5v1h-5z M21,6h6v1h-6z M21,7h7v1h-7z M21,8h9v1h-9z M33,8h5v1h-5z M22,9h9v1h-9z M32,9h5v1h-5z M40,9h1v1h-1z M4,10h1v1h-1z M24,10h14v1h-14z M26,11h15v1h-15z M1,12h1v1h-1z M7,12h1v1h-1z M28,12h14v1h-14z M1,13h3v1h-3z M8,13h1v1h-1z M28,13h15v1h-15z M1,14h5v1h-5z M26,14h18v1h-18z M1,15h7v1h-7z M24,15h12v1h-12z M39,15h6v1h-6z M1,16h8v1h-8z M23,16h12v1h-12z M39,16h6v1h-6z M1,17h10v1h-10z M23,17h12v1h-12z M39,17h6v1h-6z M1,18h11v1h-11z M23,18h12v1h-12z M39,18h6v1h-6z M3,19h12v1h-12z M22,19h14v1h-14z M38,19h6v1h-6z M45,19h1v1h-1z M5,20h9v1h-9z M22,20h10v1h-10z M35,20h12v1h-12z M7,21h6v1h-6z M22,21h9v1h-9z M36,21h11v1h-11z M8,22h5v1h-5z M21,22h10v1h-10z M36,22h4v1h-4z M41,22h2v1h-2z M45,22h1v1h-1z M8,23h4v1h-4z M20,23h12v1h-12z M35,23h6v1h-6z M43,23h4v1h-4z M7,24h4v1h-4z M20,24h26v1h-26z M6,25h4v1h-4z M21,25h24v1h-24z M5,26h5v1h-5z M23,26h21v1h-21z M5,27h6v1h-6z M24,27h19v1h-19z M7,28h5v1h-5z M18,28h2v1h-2z M24,28h8v1h-8z M33,28h2v1h-2z M8,29h5v1h-5z M18,29h15v1h-15z M34,29h2v1h-2z M42,29h1v1h-1z M10,30h1v1h-1z M12,30h2v1h-2z M18,30h16v1h-16z M35,30h3v1h-3z M41,30h3v1h-3z M19,31h8v1h-8z M28,31h6v1h-6z M35,31h6v1h-6z M42,31h3v1h-3z M20,32h7v1h-7z M28,32h7v1h-7z M36,32h5v1h-5z M42,32h3v1h-3z M21,33h7v1h-7z M29,33h6v1h-6z M36,33h5v1h-5z M42,33h3v1h-3z M20,34h8v1h-8z M30,34h6v1h-6z M37,34h4v1h-4z M42,34h3v1h-3z M17,35h12v1h-12z M31,35h5v1h-5z M37,35h4v1h-4z M43,35h2v1h-2z M17,36h13v1h-13z M32,36h2v1h-2z M36,36h5v1h-5z M43,36h1v1h-1z M18,37h11v1h-11z M30,37h2v1h-2z M35,37h7v1h-7z M19,38h11v1h-11z M31,38h12v1h-12z M19,39h11v1h-11z M31,39h12v1h-12z M20,40h10v1h-10z M32,40h11v1h-11z M22,41h8v1h-8z M32,41h10v1h-10z M24,42h5v1h-5z M39,42h2v1h-2z M25,45h2v1h-2z M39,45h3v1h-3z M24,46h2v1h-2z M27,46h1v1h-1z M39,46h2v1h-2z M42,46h1v1h-1z"/>
+      <path fill="#d29f04" d="M32,3h1v1h-1z M31,4h3v1h-3z M30,5h6v1h-6z M31,6h6v1h-6z M32,8h1v1h-1z M38,8h1v1h-1z M21,9h1v1h-1z M31,9h1v1h-1z M22,10h2v1h-2z M24,11h2v1h-2z M26,12h2v1h-2z M25,13h3v1h-3z M24,14h2v1h-2z M23,15h1v1h-1z M38,15h1v1h-1z M22,18h1v1h-1z M35,18h1v1h-1z M45,18h1v1h-1z M2,19h1v1h-1z M46,19h1v1h-1z M4,20h1v1h-1z M14,20h1v1h-1z M21,20h1v1h-1z M6,21h1v1h-1z M13,21h1v1h-1z M21,21h1v1h-1z M20,22h1v1h-1z M46,22h1v1h-1z M10,25h1v1h-1z M45,25h1v1h-1z M44,26h1v1h-1z M43,27h1v1h-1z M6,28h1v1h-1z M32,28h1v1h-1z M35,28h8v1h-8z M7,29h1v1h-1z M17,29h1v1h-1z M33,29h1v1h-1z M36,29h6v1h-6z M43,29h1v1h-1z M9,30h1v1h-1z M17,30h1v1h-1z M38,30h3v1h-3z M12,31h1v1h-1z M27,31h1v1h-1z M41,31h1v1h-1z M41,32h1v1h-1z M28,34h1v1h-1z M16,35h1v1h-1z M29,35h1v1h-1z M42,35h1v1h-1z M16,36h1v1h-1z M30,36h1v1h-1z M34,36h1v1h-1z M41,36h1v1h-1z M16,37h2v1h-2z M29,37h1v1h-1z M16,38h3v1h-3z M30,38h1v1h-1z M16,39h3v1h-3z M30,39h1v1h-1z M17,40h3v1h-3z M30,40h2v1h-2z M17,41h5v1h-5z M30,41h2v1h-2z M42,41h1v1h-1z M18,42h6v1h-6z M29,42h10v1h-10z M41,42h1v1h-1z M19,43h22v1h-22z M21,44h8v1h-8z M36,44h3v1h-3z M22,45h3v1h-3z M27,45h1v1h-1z M34,45h5v1h-5z M21,46h3v1h-3z M26,46h1v1h-1z M28,46h1v1h-1z M35,46h4v1h-4z M41,46h1v1h-1z"/>
+      <path fill="#fef7b7" d="M21,4h1v1h-1z M1,9h2v1h-2z M37,9h3v1h-3z M1,10h3v1h-3z M38,10h4v1h-4z M1,11h5v1h-5z M41,11h2v1h-2z M2,12h5v1h-5z M42,12h2v1h-2z M4,13h4v1h-4z M43,13h1v1h-1z M6,14h4v1h-4z M44,14h1v1h-1z M8,15h3v1h-3z M9,16h4v1h-4z M11,17h3v1h-3z M12,18h3v1h-3z"/>
+      <path fill="#854410" d="M29,1h2v1h-2z M29,2h3v1h-3z M15,3h4v1h-4z M29,3h3v1h-3z M16,4h5v1h-5z M30,4h1v1h-1z M34,4h1v1h-1z M17,5h3v1h-3z M18,6h3v1h-3z M19,7h2v1h-2z M20,8h1v1h-1z M36,18h2v1h-2z M36,19h2v1h-2z M19,24h1v1h-1z M19,25h2v1h-2z M18,26h5v1h-5z M18,27h6v1h-6z M20,28h4v1h-4z M11,30h1v1h-1z M10,31h2v1h-2z M16,31h3v1h-3z M10,32h2v1h-2z M16,32h4v1h-4z M27,32h1v1h-1z M9,33h3v1h-3z M16,33h5v1h-5z M8,34h6v1h-6z M16,34h4v1h-4z M9,35h6v1h-6z M11,36h4v1h-4z M13,37h2v1h-2z M20,44h1v1h-1z"/>
+      <path fill="#e0231e" d="M32,20h3v1h-3z M47,20h1v1h-1z M31,21h5v1h-5z M47,21h1v1h-1z M31,22h5v1h-5z M47,22h1v1h-1z M32,23h3v1h-3z"/>
+  </svg>
+</div>
+
+<div id="game-container">
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud-layer">
+    <!-- TOP HUD -->
+    <div class="hud-top">
+      <!-- 체력(HP) & 경험치(EXP) -->
+      <div class="panel status-panel">
+        <div class="avatar-box" id="hud-avatar"></div>
+        <div class="bars-wrap">
+          <div class="player-title">
+            <span>PIKACHU (VECTOR)</span>
+            <span class="lvl-badge" id="ui-level">LV. 1</span>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>HP 체력</span>
+              <span id="ui-hp-text">100 / 100</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill hp-fill" id="ui-hp-bar"></div>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>EXP 경험치</span>
+              <span id="ui-exp-text">0 / 100</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill exp-fill" id="ui-exp-bar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 점수(SCORE), 골드(GOLD), 프레임 수(FPS) -->
+      <div class="top-center-group">
+        <div class="panel economy-panel">
+          <div class="stat-item">
+            <div class="stat-icon">🏆</div>
+            <div class="stat-meta">
+              <span class="stat-label">SCORE 점수</span>
+              <span class="stat-value score-val" id="ui-score">000,000</span>
+            </div>
+          </div>
+          <div style="width:1px;height:28px;background:rgba(255,255,255,0.12);"></div>
+          <div class="stat-item">
+            <div class="stat-icon">🪙</div>
+            <div class="stat-meta">
+              <span class="stat-label">GOLD 골드</span>
+              <span class="stat-value gold-val" id="ui-gold">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="fps-pill" id="ui-fps">FPS: 60</div>
+      </div>
+
+      <!-- 퀘스트 목표(QUEST) -->
+      <div class="panel quest-panel">
+        <div class="quest-header">⚡ 퀘스트 목표 (QUEST)</div>
+        <ul class="quest-list">
+          <li class="quest-item" id="q-slime">
+            <span>그림자 슬라임 처치</span>
+            <span class="quest-count" id="q-slime-count">0 / 5</span>
+          </li>
+          <li class="quest-item" id="q-gold">
+            <span>황금 코인 수집</span>
+            <span class="quest-count" id="q-gold-count">0 / 100G</span>
+          </li>
+          <li class="quest-item" id="q-level">
+            <span>피카츄 레벨 2 달성</span>
+            <span class="quest-count" id="q-level-count">LV.1 / 2</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- BOTTOM HUD -->
+    <div class="hud-bottom">
+      <!-- 미니맵(MINIMAP) -->
+      <div class="panel minimap-panel">
+        <div class="minimap-title">
+          <span>MINIMAP 미니맵</span>
+          <span id="ui-coords">X:0 Y:0</span>
+        </div>
+        <canvas id="minimapCanvas" width="165" height="165"></canvas>
+      </div>
+
+      <!-- 조작 안내 -->
+      <div class="controls-hint">
+        <span><span class="key-cap">WASD</span> / <span class="key-cap">방향키</span> 이동</span>
+        <span><span class="key-cap">클릭</span> / <span class="key-cap">SPACE</span> 백만볼트 발사</span>
+        <span><span class="key-cap">R</span> 전기 충전(재장전)</span>
+      </div>
+
+      <!-- 탄약(AMMO) -->
+      <div class="panel ammo-panel">
+        <div class="ammo-header">⚡ THUNDERBOLT AMMO (탄약)</div>
+        <div class="ammo-digits"><span id="ui-ammo-cur" style="font-size:26px;color:#fef08a;font-weight:900;">10</span> <span>/ 10</span></div>
+        <div class="ammo-cells" id="ui-ammo-cells"></div>
+        <div class="reload-msg" id="ui-reload-msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // 1. 벡터 SVG를 이미지 객체로 변환하여 캔버스에서 고해상도 벡터 렌더링
+  const svgEl = document.getElementById('pikachu-vector');
+  const avatarBox = document.getElementById('hud-avatar');
+  avatarBox.appendChild(svgEl.cloneNode(true));
+
+  const svgData = new XMLSerializer().serializeToString(svgEl);
+  const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const pikachuImg = new Image();
+  let spriteReady = false;
+  pikachuImg.onload = () => { spriteReady = true; };
+  pikachuImg.src = url;
+
+  // 2. 캔버스 및 월드 설정
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimapCanvas');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  const WORLD_W = 2400;
+  const WORLD_H = 2400;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // 3. 게임 상태 데이터
+  const state = {
+    score: 0,
+    gold: 0,
+    level: 1,
+    exp: 0,
+    maxExp: 100,
+    slimesDefeated: 0,
+    maxAmmo: 10,
+    ammo: 10,
+    reloading: false,
+    reloadTimer: 0,
+    keys: {},
+    mouse: { x: canvas.width / 2, y: canvas.height / 2 },
+    particles: [],
+    bolts: [],
+    enemies: [],
+    coins: [],
+    obstacles: []
+  };
+
+  const player = {
+    x: WORLD_W / 2,
+    y: WORLD_H / 2,
+    vx: 0,
+    vy: 0,
+    speed: 310,
+    size: 74,
+    hp: 100,
+    maxHp: 100,
+    facing: 1, // 1: right, -1: left
+    invuln: 0,
+    bobTimer: 0
+  };
+
+  // 월드 지형물(벡터 바위/나무) 생성
+  for (let i = 0; i < 36; i++) {
+    state.obstacles.push({
+      x: 150 + Math.random() * (WORLD_W - 300),
+      y: 150 + Math.random() * (WORLD_H - 300),
+      r: 24 + Math.random() * 26,
+      type: i % 2 === 0 ? 'crystal' : 'bush'
+    });
+  }
+
+  // 적(그림자 슬라임) 및 골드 코인 스폰
+  function spawnEnemy() {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 420 + Math.random() * 650;
+    const ex = Math.min(WORLD_W - 80, Math.max(80, player.x + Math.cos(angle) * dist));
+    const ey = Math.min(WORLD_H - 80, Math.max(80, player.y + Math.sin(angle) * dist));
+    state.enemies.push({
+      x: ex,
+      y: ey,
+      r: 22,
+      hp: 30,
+      maxHp: 30,
+      speed: 115 + Math.random() * 45,
+      hitFlash: 0
+    });
+  }
+
+  function spawnCoin(x, y, val = 25) {
+    state.coins.push({
+      x: x + (Math.random() - 0.5) * 30,
+      y: y + (Math.random() - 0.5) * 30,
+      r: 11,
+      val,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+
+  for (let i = 0; i < 12; i++) spawnEnemy();
+  for (let i = 0; i < 18; i++) {
+    spawnCoin(200 + Math.random() * (WORLD_W - 400), 200 + Math.random() * (WORLD_H - 400), 20);
+  }
+
+  // 4. UI 엘리먼트 캐싱 및 업데이트
+  const uiHpText = document.getElementById('ui-hp-text');
+  const uiHpBar = document.getElementById('ui-hp-bar');
+  const uiExpText = document.getElementById('ui-exp-text');
+  const uiExpBar = document.getElementById('ui-exp-bar');
+  const uiLevel = document.getElementById('ui-level');
+  const uiScore = document.getElementById('ui-score');
+  const uiGold = document.getElementById('ui-gold');
+  const uiFps = document.getElementById('ui-fps');
+  const uiCoords = document.getElementById('ui-coords');
+  const uiAmmoCur = document.getElementById('ui-ammo-cur');
+  const uiAmmoCells = document.getElementById('ui-ammo-cells');
+  const uiReloadMsg = document.getElementById('ui-reload-msg');
+
+  // 탄약 셀 UI 초기화
+  for (let i = 0; i < state.maxAmmo; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'ammo-cell';
+    uiAmmoCells.appendChild(cell);
+  }
+
+  function updateHUD() {
+    uiHpText.textContent = `${Math.max(0, Math.ceil(player.hp))} / ${player.maxHp}`;
+    uiHpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+
+    uiExpText.textContent = `${state.exp} / ${state.maxExp}`;
+    uiExpBar.style.width = `${Math.min(100, (state.exp / state.maxExp) * 100)}%`;
+    uiLevel.textContent = `LV. ${state.level}`;
+
+    uiScore.textContent = String(state.score).padStart(6, '0');
+    uiGold.textContent = `${state.gold.toLocaleString()} G`;
+    uiCoords.textContent = `X:${Math.round(player.x)} Y:${Math.round(player.y)}`;
+
+    // 탄약 표시
+    uiAmmoCur.textContent = state.ammo;
+    const cells = uiAmmoCells.children;
+    for (let i = 0; i < state.maxAmmo; i++) {
+      cells[i].classList.toggle('empty', i >= state.ammo);
+    }
+    uiReloadMsg.textContent = state.reloading ? '⚡ 전기 에너지 재충전 중...' : (state.ammo === 0 ? '[R] 키를 눌러 충전하세요!' : '');
+
+    // 퀘스트 업데이트
+    const qSlime = document.getElementById('q-slime');
+    const qSlimeCount = document.getElementById('q-slime-count');
+    qSlimeCount.textContent = `${Math.min(5, state.slimesDefeated)} / 5`;
+    if (state.slimesDefeated >= 5) qSlime.classList.add('done');
+
+    const qGold = document.getElementById('q-gold');
+    const qGoldCount = document.getElementById('q-gold-count');
+    qGoldCount.textContent = `${Math.min(100, state.gold)} / 100G`;
+    if (state.gold >= 100) qGold.classList.add('done');
+
+    const qLevel = document.getElementById('q-level');
+    const qLevelCount = document.getElementById('q-level-count');
+    qLevelCount.textContent = `LV.${state.level} / 2`;
+    if (state.level >= 2) qLevel.classList.add('done');
+  }
+
+  function addExp(amount) {
+    state.exp += amount;
+    while (state.exp >= state.maxExp) {
+      state.exp -= state.maxExp;
+      state.level += 1;
+      state.maxExp = Math.round(state.maxExp * 1.4);
+      player.maxHp += 20;
+      player.hp = player.maxHp;
+      spawnBurst(player.x, player.y, '#38bdf8', 24);
+    }
+  }
+
+  function spawnBurst(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 180;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color,
+        size: 3 + Math.random() * 4
+      });
+    }
+  }
+
+  // 5. 공격 및 재장전 로직
+  function triggerReload() {
+    if (state.reloading || state.ammo === state.maxAmmo) return;
+    state.reloading = true;
+    state.reloadTimer = 1.1;
+  }
+
+  function fireThunderbolt(targetWorldX, targetWorldY) {
+    if (state.reloading) return;
+    if (state.ammo <= 0) {
+      triggerReload();
+      return;
+    }
+    state.ammo -= 1;
+    const dx = targetWorldX - player.x;
+    const dy = targetWorldY - player.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    player.facing = dx >= 0 ? 1 : -1;
+
+    state.bolts.push({
+      x: player.x + player.facing * 18,
+      y: player.y - 4,
+      vx: (dx / dist) * 680,
+      vy: (dy / dist) * 680,
+      life: 1.1,
+      r: 8
+    });
+
+    spawnBurst(player.x + player.facing * 20, player.y, '#facc15', 6);
+    if (state.ammo === 0) triggerReload();
+  }
+
+  // 입력 이벤트
+  window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
+    if (e.code === 'KeyR') triggerReload();
+    if (e.code === 'Space') {
+      const camX = player.x - canvas.width / 2;
+      const camY = player.y - canvas.height / 2;
+      fireThunderbolt(state.mouse.x + camX, state.mouse.y + camY);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    state.keys[e.code] = false;
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    state.mouse.x = e.clientX;
+    state.mouse.y = e.clientY;
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      const camX = player.x - canvas.width / 2;
+      const camY = player.y - canvas.height / 2;
+      fireThunderbolt(e.clientX + camX, e.clientY + camY);
+    }
+  });
+
+  // 6. 메인 업데이트 루프
+  function update(dt) {
+    // 재장전
+    if (state.reloading) {
+      state.reloadTimer -= dt;
+      if (state.reloadTimer <= 0) {
+        state.reloading = false;
+        state.ammo = state.maxAmmo;
+        spawnBurst(player.x, player.y, '#fef08a', 10);
+      }
+    }
+
+    // 플레이어 이동
+    let mx = 0, my = 0;
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) my -= 1;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) my += 1;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+      player.x += mx * player.speed * dt;
+      player.y += my * player.speed * dt;
+      if (mx !== 0) player.facing = mx > 0 ? 1 : -1;
+      player.bobTimer += dt * 14;
+    } else {
+      player.bobTimer += dt * 3;
+    }
+
+    player.x = Math.max(40, Math.min(WORLD_W - 40, player.x));
+    player.y = Math.max(40, Math.min(WORLD_H - 40, player.y));
+    if (player.invuln > 0) player.invuln -= dt;
+
+    // 백만볼트 투사체
+    for (let i = state.bolts.length - 1; i >= 0; i--) {
+      const b = state.bolts[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+      if (b.life <= 0 || b.x < 0 || b.x > WORLD_W || b.y < 0 || b.y > WORLD_H) {
+        state.bolts.splice(i, 1);
+        continue;
+      }
+      // 적 충돌 체크
+      for (let j = state.enemies.length - 1; j >= 0; j--) {
+        const en = state.enemies[j];
+        if (Math.hypot(b.x - en.x, b.y - en.y) < b.r + en.r) {
+          en.hp -= 15;
+          en.hitFlash = 0.12;
+          spawnBurst(b.x, b.y, '#facc15', 10);
+          state.bolts.splice(i, 1);
+          if (en.hp <= 0) {
+            state.score += 150;
+            state.slimesDefeated += 1;
+            addExp(35);
+            spawnCoin(en.x, en.y, 25);
+            spawnBurst(en.x, en.y, '#a855f7', 18);
+            state.enemies.splice(j, 1);
+            spawnEnemy();
+          }
+          break;
+        }
+      }
+    }
+
+    // 적 AI
+    for (let i = 0; i < state.enemies.length; i++) {
+      const en = state.enemies[i];
+      if (en.hitFlash > 0) en.hitFlash -= dt;
+      const dx = player.x - en.x;
+      const dy = player.y - en.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 650) {
+        en.x += (dx / d) * en.speed * dt;
+        en.y += (dy / d) * en.speed * dt;
+      }
+      if (d < en.r + 24 && player.invuln <= 0) {
+        player.hp = Math.max(0, player.hp - 12);
+        player.invuln = 0.8;
+        spawnBurst(player.x, player.y, '#ef4444', 12);
+        if (player.hp === 0) {
+          // 자동 부활 리셋
+          player.hp = player.maxHp;
+          player.x = WORLD_W / 2;
+          player.y = WORLD_H / 2;
+        }
+      }
+    }
+
+    // 코인 획득
+    for (let i = state.coins.length - 1; i >= 0; i--) {
+      const c = state.coins[i];
+      c.phase += dt * 4;
+      if (Math.hypot(player.x - c.x, player.y - c.y) < 38) {
+        state.gold += c.val;
+        state.score += 50;
+        addExp(10);
+        spawnBurst(c.x, c.y, '#fbbf24', 8);
+        state.coins.splice(i, 1);
+      }
+    }
+
+    // 파티클
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+  }
+
+  // 7. 벡터 월드 & 캐릭터 렌더링
+  function render() {
+    const camX = player.x - canvas.width / 2;
+    const camY = player.y - canvas.height / 2;
+
+    // 배경
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // 벡터 그리드 타일
+    const gridSize = 80;
+    const startX = Math.floor(camX / gridSize) * gridSize;
+    const startY = Math.floor(camY / gridSize) * gridSize;
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = Math.max(0, startX); x <= Math.min(WORLD_W, camX + canvas.width + gridSize); x += gridSize) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, WORLD_H);
+    }
+    for (let y = Math.max(0, startY); y <= Math.min(WORLD_H, camY + canvas.height + gridSize); y += gridSize) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(WORLD_W, y);
+    }
+    ctx.stroke();
+
+    // 월드 외곽 경계선
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+
+    // 벡터 지형물
+    for (const ob of state.obstacles) {
+      if (ob.type === 'crystal') {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          const px = ob.x + Math.cos(ang) * ob.r;
+          const py = ob.y + Math.sin(ang) * ob.r;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#14532d';
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // 골드 코인 (벡터)
+    for (const c of state.coins) {
+      const scaleX = Math.abs(Math.cos(c.phase)) * 0.6 + 0.4;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(scaleX, 1);
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 적 (그림자 슬라임 벡터)
+    for (const en of state.enemies) {
+      ctx.save();
+      ctx.translate(en.x, en.y);
+      ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : '#7e22ce';
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, en.r, Math.PI, 0);
+      ctx.lineTo(en.r, en.r * 0.6);
+      ctx.lineTo(-en.r, en.r * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 눈
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-8, -5, 5, 5);
+      ctx.fillRect(3, -5, 5, 5);
+
+      // 체력바
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-18, -en.r - 12, 36, 5);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-18, -en.r - 12, 36 * (en.hp / en.maxHp), 5);
+      ctx.restore();
+    }
+
+    // 플레이어 그림자
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y + player.size * 0.42, 24, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 피카츄 벡터 캐릭터 렌더링
+    if (spriteReady) {
+      ctx.save();
+      const bobY = Math.sin(player.bobTimer) * 3;
+      ctx.translate(player.x, player.y + bobY);
+      ctx.scale(player.facing, 1);
+      if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) {
+        ctx.globalAlpha = 0.5;
+      }
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pikachuImg, -player.size / 2, -player.size / 2, player.size, player.size);
+      ctx.restore();
+    }
+
+    // 백만볼트 투사체 (지그재그 벡터 번개)
+    for (const b of state.bolts) {
+      ctx.save();
+      ctx.strokeStyle = '#fef08a';
+      ctx.shadowColor = '#facc15';
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 파티클
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // 미니맵 렌더링
+    renderMinimap();
+  }
+
+  function renderMinimap() {
+    const mw = miniCanvas.width;
+    const mh = miniCanvas.height;
+    const sx = mw / WORLD_W;
+    const sy = mh / WORLD_H;
+
+    miniCtx.clearRect(0, 0, mw, mh);
+    miniCtx.fillStyle = '#090d16';
+    miniCtx.fillRect(0, 0, mw, mh);
+
+    // 지형물 점
+    miniCtx.fillStyle = '#334155';
+    for (const ob of state.obstacles) {
+      miniCtx.fillRect(ob.x * sx - 1.5, ob.y * sy - 1.5, 3, 3);
+    }
+
+    // 코인 점 (노랑)
+    miniCtx.fillStyle = '#fbbf24';
+    for (const c of state.coins) {
+      miniCtx.fillRect(c.x * sx - 1.5, c.y * sy - 1.5, 3, 3);
+    }
+
+    // 적 점 (빨강)
+    miniCtx.fillStyle = '#ef4444';
+    for (const en of state.enemies) {
+      miniCtx.beginPath();
+      miniCtx.arc(en.x * sx, en.y * sy, 2.8, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    // 플레이어 위치 (초록/하늘색)
+    miniCtx.fillStyle = '#38bdf8';
+    miniCtx.beginPath();
+    miniCtx.arc(player.x * sx, player.y * sy, 4, 0, Math.PI * 2);
+    miniCtx.fill();
+    miniCtx.strokeStyle = '#ffffff';
+    miniCtx.lineWidth = 1;
+    miniCtx.stroke();
+  }
+
+  // 8. 프레임 카운터 및 메인 루프
+  let lastTime = performance.now();
+  let frameCount = 0;
+  let fpsTimer = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    frameCount++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.5) {
+      const fps = Math.round(frameCount / fpsTimer);
+      uiFps.textContent = `FPS: ${fps}`;
+      uiFps.style.color = fps >= 50 ? '#4ade80' : (fps >= 30 ? '#facc15' : '#f87171');
+      frameCount = 0;
+      fpsTimer = 0;
+    }
+
+    update(dt);
+    render();
+    updateHUD();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
